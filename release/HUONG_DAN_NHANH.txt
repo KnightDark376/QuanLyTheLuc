@@ -1,0 +1,25 @@
+========================================================================
+  TRUONG SI QUAN CONG BINH
+  KY LUAT - CHINH QUY - TINH NHUE - HIEN DAI
+  PHAN MEM QUAN LY THE LUC QUAN NHAN NOI BO (v1.0.0)
+========================================================================
+
+HUONG DAN CHAY NHANH (KHONG CAN CAI THEM CONG CU NAO KHAC)
+
+1. Sao chep thu muc "release" nay vao may tinh chu (vi du: D:\QuanLyTheLuc).
+2. Nhap dup chuot vao tep:  QuanLyTheLuc-TSQCB.exe
+   - Neu Windows SmartScreen hien thong bao: bam "More info" -> "Run anyway".
+   - Neu Windows Firewall hoi quyen mang: tich "Private networks" -> "Allow access".
+3. Phan mem tu dong mo cua so ung dung tai http://localhost:3000
+   - Lan dau su dung: dien thong tin thiet lap tai khoan Chi huy.
+4. Chia se trong cung mang LAN / Wi-Fi:
+   - Xem dia chi IP mang LAN (dang http://192.168.x.x:3000) hien thi trong
+     cua so khoi chay hoac trong muc "LAN & Quan tri" cua phan mem.
+   - Cac may tinh / may tinh bang khac cung Wi-Fi chi can mo trinh duyet
+     va nhap dia chi IP do de dung chung va dong bo diem truc tiep.
+5. Du lieu tu dong luu tai thu muc "data\quanluc.db" ngay canh tep .exe.
+   Giu cua so may chu mo trong qua trinh cac may LAN dang truy cap.
+
+Xem huong dan day du tai tep: USER_MANUAL.md
+Xem chi tiet phien ban tai tep: RELEASE_NOTES.md
+========================================================================

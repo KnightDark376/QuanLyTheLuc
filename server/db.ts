@@ -22,7 +22,9 @@ import type {
   UserRole,
 } from '../src/shared/types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.QUANLUC_DATA_DIR
+  ? path.resolve(process.env.QUANLUC_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 export const DB_PATH = path.join(DATA_DIR, 'quanluc.db');
 
 if (!fs.existsSync(DATA_DIR)) {

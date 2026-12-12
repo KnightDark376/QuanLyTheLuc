@@ -1030,7 +1030,9 @@ app.post('/api/backup/restore', requireAuth, requireRoles('commander'), (req: Au
   }
 });
 
-// ==================== VITE / STATIC MOUNTING ====================
+// ==================== EXPORTS & VITE / STATIC MOUNTING ====================
+
+export {app, server, PORT, getLocalLanUrls};
 
 async function startServer(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {
@@ -1058,7 +1060,9 @@ async function startServer(): Promise<void> {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (process.env.QUANLUC_STANDALONE !== '1') {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
