@@ -27,7 +27,7 @@ const STATUS_LABELS: Record<SessionStatus, string> = {
 const STATUS_COLORS: Record<SessionStatus, string> = {
   scheduled: 'text-[#9A6700] font-medium',
   active: 'text-[#1F6B3B] font-semibold',
-  completed: 'text-[#556358] font-medium',
+  completed: 'text-[#6B4E3D] font-medium',
 };
 
 export const ScheduleView: React.FC<ScheduleViewProps> = ({
@@ -127,10 +127,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-[#172119]">
+          <h2 className="font-display text-xl font-bold text-[#3A1B12]">
             Lịch kiểm tra thể lực định kỳ & đột xuất
           </h2>
-          <p className="text-xs text-[#556358] mt-0.5">
+          <p className="text-xs text-[#6B4E3D] mt-0.5">
             Theo dõi tiến độ quân số tham gia và kết quả từng đợt kiểm tra toàn đơn vị
           </p>
         </div>
@@ -138,7 +138,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         {canEdit && (
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Tạo đợt kiểm tra
@@ -147,24 +147,24 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       </div>
 
       {data.sessions.length === 0 ? (
-        <div className="bg-white border border-[#DFE4DC] rounded-lg p-10 text-center">
-          <Calendar className="w-9 h-9 text-[#2D5234] mx-auto" />
-          <p className="mt-3 text-sm text-[#556358]">Chưa có lịch kiểm tra thể lực nào.</p>
+        <div className="bg-white border border-[#DDD0B1] rounded-lg p-10 text-center">
+          <Calendar className="w-9 h-9 text-[#7C1D1B] mx-auto" />
+          <p className="mt-3 text-sm text-[#6B4E3D]">Chưa có lịch kiểm tra thể lực nào.</p>
           {canEdit && (
             <button
               onClick={openCreate}
-              className="mt-4 px-4 py-2 bg-[#2D5234] text-white text-sm font-medium rounded cursor-pointer"
+              className="mt-4 px-4 py-2 bg-[#7C1D1B] text-white text-sm font-medium rounded cursor-pointer"
             >
               Lập kế hoạch đợt đầu tiên
             </button>
           )}
         </div>
       ) : (
-        <div className="bg-white border border-[#DFE4DC] rounded-lg overflow-hidden">
+        <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F6F7F4] border-b border-[#DFE4DC] text-xs font-semibold text-[#556358]">
+                <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
                   <th className="py-3 px-4">Đợt kiểm tra</th>
                   <th className="py-3 px-4">Ngày tổ chức</th>
                   <th className="py-3 px-4">Phạm vi</th>
@@ -174,7 +174,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   <th className="py-3 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF1EC] text-sm">
+              <tbody className="divide-y divide-[#EDE4CE] text-sm">
                 {data.sessions.map((ses) => {
                   const targetSoldiers =
                     ses.unitScope === 'all'
@@ -197,21 +197,21 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   const passPct = tested > 0 ? Math.round((passed / tested) * 1000) / 10 : null;
 
                   return (
-                    <tr key={ses.id} className="hover:bg-[#FAFBF9]">
+                    <tr key={ses.id} className="hover:bg-[#FBF7EC]">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#172119]">{ses.title}</div>
-                        <div className="text-xs text-[#556358] mt-0.5">
+                        <div className="font-semibold text-[#3A1B12]">{ses.title}</div>
+                        <div className="text-xs text-[#6B4E3D] mt-0.5">
                           {SESSION_TYPE_LABELS[ses.sessionType]}
                           {ses.location ? ` · ${ses.location}` : ''}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#172119] whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#3A1B12] whitespace-nowrap">
                         {ses.date}
                       </td>
-                      <td className="py-3 px-4 text-xs text-[#556358]">
+                      <td className="py-3 px-4 text-xs text-[#6B4E3D]">
                         {ses.unitScope === 'all' ? 'Toàn đơn vị' : unitMap.get(ses.unitScope) || 'Đơn vị'}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#172119]">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#3A1B12]">
                         {tested}/{targetSoldiers.length}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold">
@@ -228,7 +228,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                           <select
                             value={ses.status}
                             onChange={(e) => handleQuickStatus(ses, e.target.value as SessionStatus)}
-                            className={`text-xs bg-transparent border border-[#DFE4DC] rounded px-2 py-1 focus:outline-none focus:border-[#2D5234] ${STATUS_COLORS[ses.status]}`}
+                            className={`text-xs bg-transparent border border-[#DDD0B1] rounded px-2 py-1 focus:outline-none focus:border-[#7C1D1B] ${STATUS_COLORS[ses.status]}`}
                           >
                             <option value="scheduled">Sắp diễn ra</option>
                             <option value="active">Đang kiểm tra</option>
@@ -241,7 +241,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         <button
                           onClick={onOpenScoring}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#2D5234] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#7C1D1B] hover:underline cursor-pointer"
                         >
                           <ClipboardEdit className="w-3.5 h-3.5" />
                           Bảng điểm
@@ -249,7 +249,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                         {canEdit && (
                           <button
                             onClick={() => openEdit(ses)}
-                            className="text-xs text-[#556358] hover:text-[#172119] cursor-pointer"
+                            className="text-xs text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
                           >
                             Sửa
                           </button>
@@ -257,7 +257,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                         {isCommander && (
                           <button
                             onClick={() => handleDelete(ses)}
-                            className="p-1 text-[#556358] hover:text-[#B91C1C] align-middle cursor-pointer"
+                            className="p-1 text-[#6B4E3D] hover:text-[#B91C1C] align-middle cursor-pointer"
                             title="Xóa đợt kiểm tra"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -275,38 +275,38 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#DFE4DC] rounded-lg w-full max-w-lg p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EEF1EC]">
-              <h3 className="font-display text-lg font-bold text-[#172119]">
+          <div className="bg-white border border-[#DDD0B1] rounded-lg w-full max-w-lg p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDE4CE]">
+              <h3 className="font-display text-lg font-bold text-[#3A1B12]">
                 {editing ? 'Chỉnh sửa đợt kiểm tra' : 'Lập kế hoạch đợt kiểm tra mới'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="p-1 text-[#556358] cursor-pointer">
+              <button onClick={() => setModalOpen(false)} className="p-1 text-[#6B4E3D] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSave} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Tên đợt kiểm tra</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên đợt kiểm tra</label>
                 <input
                   type="text"
                   value={form.title}
                   onChange={(e) => setForm({...form, title: e.target.value})}
                   placeholder="Ví dụ: Kiểm tra Thể lực Quý I/2027"
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Loại đợt kiểm tra</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Loại đợt kiểm tra</label>
                   <select
                     value={form.sessionType}
                     onChange={(e) =>
                       setForm({...form, sessionType: e.target.value as TestSession['sessionType']})
                     }
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
                     <option value="dinh_ky">Định kỳ</option>
                     <option value="tong_kiem_tra">Tổng kiểm tra năm</option>
@@ -314,12 +314,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Ngày tổ chức</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Ngày tổ chức</label>
                   <input
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({...form, date: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
@@ -327,11 +327,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Phạm vi đơn vị</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Phạm vi đơn vị</label>
                   <select
                     value={form.unitScope}
                     onChange={(e) => setForm({...form, unitScope: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
                     <option value="all">Toàn Tiểu đoàn</option>
                     {companies.map((c) => (
@@ -342,11 +342,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Trạng thái</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Trạng thái</label>
                   <select
                     value={form.status}
                     onChange={(e) => setForm({...form, status: e.target.value as SessionStatus})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
                     <option value="scheduled">Sắp diễn ra</option>
                     <option value="active">Đang kiểm tra</option>
@@ -356,37 +356,37 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Địa điểm</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Địa điểm</label>
                 <input
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm({...form, location: e.target.value})}
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Ghi chú tổ chức</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Ghi chú tổ chức</label>
                 <textarea
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({...form, notes: e.target.value})}
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                 />
               </div>
 
-              <div className="pt-3 border-t border-[#EEF1EC] flex justify-end gap-3">
+              <div className="pt-3 border-t border-[#EDE4CE] flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm text-[#556358] cursor-pointer"
+                  className="px-4 py-2 text-sm text-[#6B4E3D] cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                  className="px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
                 >
                   {saving ? 'Đang lưu...' : 'Lưu lịch kiểm tra'}
                 </button>

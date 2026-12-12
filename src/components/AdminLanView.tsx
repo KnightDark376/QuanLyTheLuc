@@ -282,16 +282,16 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-bold text-[#172119]">
+        <h2 className="font-display text-xl font-bold text-[#3A1B12]">
           Kết nối LAN, Thang chuẩn QĐNDVN & Quản trị
         </h2>
-        <p className="text-xs text-[#556358] mt-0.5">
+        <p className="text-xs text-[#6B4E3D] mt-0.5">
           Chia sẻ dữ liệu nội bộ qua Wi-Fi/LAN, cấu hình thang điểm theo độ tuổi, phân quyền tài khoản và sao lưu
         </p>
       </div>
 
       {/* Clean Segmented Sub-Navigation */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EBF0E8] rounded-lg w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E9DEC0] rounded-lg w-fit">
         {[
           {id: 'lan', label: 'Mạng LAN & Desktop App'},
           {id: 'standards', label: 'Tiêu chuẩn QĐNDVN'},
@@ -308,8 +308,8 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
             onClick={() => setSubTab(tab.id as SubTab)}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               subTab === tab.id
-                ? 'bg-white text-[#172119] shadow-xs'
-                : 'text-[#556358] hover:text-[#172119]'
+                ? 'bg-white text-[#3A1B12] shadow-xs'
+                : 'text-[#6B4E3D] hover:text-[#3A1B12]'
             }`}
           >
             {tab.label}
@@ -320,29 +320,29 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {/* TAB 1: LAN & DESKTOP APP */}
       {subTab === 'lan' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white border border-[#DFE4DC] rounded-lg p-6 space-y-5">
+          <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-display text-base font-bold text-[#172119]">
+                <h3 className="font-display text-base font-bold text-[#3A1B12]">
                   Địa chỉ truy cập trong mạng LAN / Wi-Fi đơn vị
                 </h3>
-                <p className="text-xs text-[#556358] mt-1">
+                <p className="text-xs text-[#6B4E3D] mt-1">
                   Các máy tính, laptop hoặc máy tính bảng kết nối chung bộ phát Wi-Fi / mạng LAN chỉ cần mở một trong các địa chỉ sau:
                 </p>
               </div>
-              <Wifi className="w-5 h-5 text-[#2D5234] shrink-0" />
+              <Wifi className="w-5 h-5 text-[#7C1D1B] shrink-0" />
             </div>
 
             <div className="space-y-2.5">
               {(lanInfo?.lanUrls || [window.location.origin]).map((url) => (
                 <div
                   key={url}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#F6F7F4] border border-[#DFE4DC] rounded"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#F4ECD8] border border-[#DDD0B1] rounded"
                 >
-                  <code className="font-mono text-sm text-[#172119] select-all truncate">{url}</code>
+                  <code className="font-mono text-sm text-[#3A1B12] select-all truncate">{url}</code>
                   <button
                     onClick={() => copyToClipboard(url)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-white border border-[#DFE4DC] hover:bg-[#EBF1EC] text-[#172119] rounded transition-colors shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-white border border-[#DDD0B1] hover:bg-[#F5E5DC] text-[#3A1B12] rounded transition-colors shrink-0 cursor-pointer"
                   >
                     {copiedUrl === url ? <Check className="w-3.5 h-3.5 text-[#1F6B3B]" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedUrl === url ? 'Đã chép' : 'Sao chép'}
@@ -351,27 +351,27 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               ))}
             </div>
 
-            <div className="pt-4 border-t border-[#EEF1EC] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="pt-4 border-t border-[#EDE4CE] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <p className="text-[#556358]">Máy chủ lưu trữ cục bộ</p>
-                <p className="font-mono text-[#172119] mt-0.5">{lanInfo?.hostname || 'localhost'}</p>
+                <p className="text-[#6B4E3D]">Máy chủ lưu trữ cục bộ</p>
+                <p className="font-mono text-[#3A1B12] mt-0.5">{lanInfo?.hostname || 'localhost'}</p>
               </div>
               <div>
-                <p className="text-[#556358]">Tệp SQLite (.db)</p>
-                <p className="font-mono tabular-nums text-[#172119] mt-0.5">
+                <p className="text-[#6B4E3D]">Tệp SQLite (.db)</p>
+                <p className="font-mono tabular-nums text-[#3A1B12] mt-0.5">
                   {lanInfo ? `${(lanInfo.dbSizeBytes / 1024).toFixed(1)} KB` : 'Đang hoạt động'}
                 </p>
               </div>
             </div>
 
             {/* Desktop PWA Install Block */}
-            <div className="pt-4 border-t border-[#EEF1EC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="pt-4 border-t border-[#EDE4CE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h4 className="text-sm font-semibold text-[#172119] flex items-center gap-2">
-                  <Laptop className="w-4 h-4 text-[#2D5234]" />
+                <h4 className="text-sm font-semibold text-[#3A1B12] flex items-center gap-2">
+                  <Laptop className="w-4 h-4 text-[#7C1D1B]" />
                   Cài đặt dạng Phần mềm Desktop độc lập (PWA)
                 </h4>
-                <p className="text-xs text-[#556358] mt-0.5">
+                <p className="text-xs text-[#6B4E3D] mt-0.5">
                   Mở Quân Lực thành cửa sổ ứng dụng riêng ngoài màn hình Desktop (Windows/macOS/Linux), không thanh địa chỉ trình duyệt.
                 </p>
               </div>
@@ -381,19 +381,19 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 ) : isInstallable ? (
                   <button
                     onClick={install}
-                    className="px-4 py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Cài đặt lên Desktop
                   </button>
                 ) : isIOS ? (
                   <button
                     onClick={() => setShowIOSGuide(!showIOSGuide)}
-                    className="px-3.5 py-2 border border-[#DFE4DC] hover:bg-[#F0F2ED] text-xs font-medium text-[#172119] rounded cursor-pointer"
+                    className="px-3.5 py-2 border border-[#DDD0B1] hover:bg-[#EDE2C6] text-xs font-medium text-[#3A1B12] rounded cursor-pointer"
                   >
                     Hướng dẫn cài trên iPad/iPhone
                   </button>
                 ) : (
-                  <span className="text-xs text-[#556358]">
+                  <span className="text-xs text-[#6B4E3D]">
                     Bấm biểu tượng cài đặt trên thanh địa chỉ Chrome / Edge
                   </span>
                 )}
@@ -401,7 +401,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
             </div>
 
             {showIOSGuide && (
-              <div className="p-3 bg-[#F6F7F4] border border-[#DFE4DC] rounded text-xs text-[#172119]">
+              <div className="p-3 bg-[#F4ECD8] border border-[#DDD0B1] rounded text-xs text-[#3A1B12]">
                 Trên Safari iPhone/iPad: Bấm nút <strong>Chia sẻ (Share)</strong> → chọn{' '}
                 <strong>Thêm vào Màn hình chính (Add to Home Screen)</strong>.
               </div>
@@ -409,13 +409,13 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
           </div>
 
           {/* Live Connected LAN Devices */}
-          <div className="lg:col-span-5 bg-white border border-[#DFE4DC] rounded-lg p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EEF1EC]">
+          <div className="lg:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDE4CE]">
               <div>
-                <h3 className="font-display text-base font-bold text-[#172119]">
+                <h3 className="font-display text-base font-bold text-[#3A1B12]">
                   Thiết bị đang đồng bộ trực tiếp
                 </h3>
-                <p className="text-xs text-[#556358] mt-0.5">
+                <p className="text-xs text-[#6B4E3D] mt-0.5">
                   Cập nhật tức thì qua WebSocket nội bộ
                 </p>
               </div>
@@ -425,19 +425,19 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               </span>
             </div>
 
-            <div className="mt-4 divide-y divide-[#EEF1EC]">
+            <div className="mt-4 divide-y divide-[#EDE4CE]">
               {clientsToShow.length === 0 ? (
-                <p className="text-xs text-[#556358] py-6 text-center">
+                <p className="text-xs text-[#6B4E3D] py-6 text-center">
                   Chỉ có máy trạm hiện tại đang kết nối.
                 </p>
               ) : (
                 clientsToShow.map((c) => (
                   <div key={c.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <p className="font-semibold text-[#172119]">{c.fullName}</p>
-                      <p className="text-[#556358]">{ROLE_LABELS[c.role]}</p>
+                      <p className="font-semibold text-[#3A1B12]">{c.fullName}</p>
+                      <p className="text-[#6B4E3D]">{ROLE_LABELS[c.role]}</p>
                     </div>
-                    <div className="text-right font-mono tabular-nums text-[#556358]">
+                    <div className="text-right font-mono tabular-nums text-[#6B4E3D]">
                       <div>{c.ip}</div>
                     </div>
                   </div>
@@ -451,13 +451,13 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {/* TAB 2: QĐNDVN STANDARDS */}
       {subTab === 'standards' && (
         <div className="space-y-6">
-          <div className="bg-white border border-[#DFE4DC] rounded-lg p-6 space-y-4">
+          <div className="bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="font-display text-base font-bold text-[#172119]">
+                <h3 className="font-display text-base font-bold text-[#3A1B12]">
                   Bảng thang điểm chuẩn QĐNDVN theo nhóm tuổi
                 </h3>
-                <p className="text-xs text-[#556358]">
+                <p className="text-xs text-[#6B4E3D]">
                   {isCommander
                     ? 'Chỉ huy có thể điều chỉnh ngưỡng điểm trực tiếp; toàn bộ xếp loại sẽ được tính lại tự động.'
                     : 'Chế độ xem chuẩn đánh giá hiện hành của đơn vị.'}
@@ -468,7 +468,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 <select
                   value={selectedExercise?.id || ''}
                   onChange={(e) => setSelectedExId(e.target.value)}
-                  className="px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                  className="px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                 >
                   {data.exercises.map((ex) => (
                     <option key={ex.id} value={ex.id}>
@@ -479,7 +479,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 <select
                   value={stdGender}
                   onChange={(e) => setStdGender(e.target.value as Gender)}
-                  className="px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                  className="px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                 >
                   <option value="nam">Nam quân nhân</option>
                   <option value="nu">Nữ quân nhân</option>
@@ -499,43 +499,43 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
           </div>
 
           {isCommander && (
-            <div className="bg-white border border-[#DFE4DC] rounded-lg p-6">
-              <h3 className="font-display text-base font-bold text-[#172119] mb-1">
+            <div className="bg-white border border-[#DDD0B1] rounded-lg p-6">
+              <h3 className="font-display text-base font-bold text-[#3A1B12] mb-1">
                 Thêm nội dung kiểm tra đặc thù của đơn vị
               </h3>
-              <p className="text-xs text-[#556358] mb-4">
+              <p className="text-xs text-[#6B4E3D] mb-4">
                 Ví dụ: Vượt vật cản K91 (giây), Chống đẩy (lần), Ném lựu đạn xa (mét), Bơi vũ trang...
               </p>
 
               <form onSubmit={handleAddExercise} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Tên bài kiểm tra</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên bài kiểm tra</label>
                   <input
                     type="text"
                     value={newEx.name}
                     onChange={(e) => setNewEx({...newEx, name: e.target.value})}
                     placeholder="Chống đẩy 2 phút"
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Mã môn</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Mã môn</label>
                   <input
                     type="text"
                     value={newEx.code}
                     onChange={(e) => setNewEx({...newEx, code: e.target.value})}
                     placeholder="CHONG_DAY"
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Đơn vị đo</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Đơn vị đo</label>
                   <select
                     value={newEx.unit}
                     onChange={(e) => setNewEx({...newEx, unit: e.target.value as MeasurementUnit})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
                     <option value="lan">Số lần (cao hơn tốt hơn)</option>
                     <option value="giay">Giây (thấp hơn tốt hơn)</option>
@@ -545,14 +545,14 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Ngưỡng Giỏi / Khá / Đạt</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Ngưỡng Giỏi / Khá / Đạt</label>
                   <div className="flex gap-1">
                     <input
                       type="number"
                       step="0.1"
                       value={newEx.gioiThreshold}
                       onChange={(e) => setNewEx({...newEx, gioiThreshold: e.target.value})}
-                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DFE4DC] rounded"
+                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Giỏi"
                     />
                     <input
@@ -560,7 +560,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                       step="0.1"
                       value={newEx.khaThreshold}
                       onChange={(e) => setNewEx({...newEx, khaThreshold: e.target.value})}
-                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DFE4DC] rounded"
+                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Khá"
                     />
                     <input
@@ -568,7 +568,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                       step="0.1"
                       value={newEx.datThreshold}
                       onChange={(e) => setNewEx({...newEx, datThreshold: e.target.value})}
-                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DFE4DC] rounded"
+                      className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Đạt"
                     />
                   </div>
@@ -576,7 +576,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 <div>
                   <button
                     type="submit"
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     Thêm bài
@@ -591,17 +591,17 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {/* TAB 3: UNITS */}
       {subTab === 'units' && isCommander && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-[#DFE4DC] rounded-lg p-6">
-            <h3 className="font-display text-base font-bold text-[#172119] mb-4">
+          <div className="lg:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6">
+            <h3 className="font-display text-base font-bold text-[#3A1B12] mb-4">
               Thêm Đại đội hoặc Trung đội
             </h3>
             <form onSubmit={handleAddUnit} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Cấp đơn vị</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Cấp đơn vị</label>
                 <select
                   value={newUnit.type}
                   onChange={(e) => setNewUnit({...newUnit, type: e.target.value as 'company' | 'platoon'})}
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                 >
                   <option value="company">Đại đội</option>
                   <option value="platoon">Trung đội</option>
@@ -609,11 +609,11 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               </div>
               {newUnit.type === 'platoon' && (
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Thuộc Đại đội</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Thuộc Đại đội</label>
                   <select
                     value={newUnit.parentId || companies[0]?.id || ''}
                     onChange={(e) => setNewUnit({...newUnit, parentId: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                     required
                   >
                     {companies.map((c) => (
@@ -626,73 +626,73 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               )}
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Mã</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Mã</label>
                   <input
                     type="text"
                     value={newUnit.code}
                     onChange={(e) => setNewUnit({...newUnit, code: e.target.value})}
                     placeholder="C4"
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Tên đơn vị</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên đơn vị</label>
                   <input
                     type="text"
                     value={newUnit.name}
                     onChange={(e) => setNewUnit({...newUnit, name: e.target.value})}
                     placeholder="Đại đội 4 (Thông tin)"
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Chỉ huy phụ trách</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Chỉ huy phụ trách</label>
                 <input
                   type="text"
                   value={newUnit.commanderName}
                   onChange={(e) => setNewUnit({...newUnit, commanderName: e.target.value})}
                   placeholder="Thượng úy Nguyễn Văn A"
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                className="w-full py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
               >
                 Thêm đơn vị
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-[#DFE4DC] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#DFE4DC]">
-              <h3 className="font-display text-base font-bold text-[#172119]">
+          <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#DDD0B1]">
+              <h3 className="font-display text-base font-bold text-[#3A1B12]">
                 Cơ cấu biên chế hiện tại ({data.units.length} đơn vị)
               </h3>
             </div>
-            <div className="divide-y divide-[#EEF1EC]">
+            <div className="divide-y divide-[#EDE4CE]">
               {data.units.map((u) => (
                 <div key={u.id} className="px-6 py-3 flex items-center justify-between text-sm">
                   <div>
-                    <span className="font-mono text-xs text-[#556358] mr-2">{u.code}</span>
-                    <span className={u.type === 'company' ? 'font-semibold text-[#172119]' : 'text-[#172119]'}>
+                    <span className="font-mono text-xs text-[#6B4E3D] mr-2">{u.code}</span>
+                    <span className={u.type === 'company' ? 'font-semibold text-[#3A1B12]' : 'text-[#3A1B12]'}>
                       {u.name}
                     </span>
                     {u.parentId && (
-                      <span className="text-xs text-[#556358] ml-2">
+                      <span className="text-xs text-[#6B4E3D] ml-2">
                         · {unitMap.get(u.parentId)}
                       </span>
                     )}
                     {u.commanderName && (
-                      <div className="text-xs text-[#556358] mt-0.5">Phụ trách: {u.commanderName}</div>
+                      <div className="text-xs text-[#6B4E3D] mt-0.5">Phụ trách: {u.commanderName}</div>
                     )}
                   </div>
                   <button
                     onClick={() => handleDeleteUnit(u.id)}
-                    className="p-1.5 text-[#556358] hover:text-[#B91C1C] cursor-pointer"
+                    className="p-1.5 text-[#6B4E3D] hover:text-[#B91C1C] cursor-pointer"
                     title="Xóa đơn vị"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -707,33 +707,33 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {/* TAB 4: USERS */}
       {subTab === 'users' && isCommander && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-[#DFE4DC] rounded-lg p-6">
-            <h3 className="font-display text-base font-bold text-[#172119] mb-1">
+          <div className="lg:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6">
+            <h3 className="font-display text-base font-bold text-[#3A1B12] mb-1">
               Cấp tài khoản truy cập LAN
             </h3>
-            <p className="text-xs text-[#556358] mb-4">
+            <p className="text-xs text-[#6B4E3D] mb-4">
               Cấp tài khoản riêng cho Cán bộ huấn luyện Đại đội hoặc Người xem báo cáo.
             </p>
             <form onSubmit={handleAddUser} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Tên đăng nhập</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên đăng nhập</label>
                   <input
                     type="text"
                     value={newUser.username}
                     onChange={(e) => setNewUser({...newUser, username: e.target.value})}
                     placeholder="canbo_c1"
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Mật khẩu (≥6 ký tự)</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Mật khẩu (≥6 ký tự)</label>
                   <input
                     type="password"
                     value={newUser.password}
                     onChange={(e) => setNewUser({...newUser, password: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                     required
                     minLength={6}
                   />
@@ -742,21 +742,21 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Quân hàm</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Quân hàm</label>
                   <input
                     type="text"
                     value={newUser.rank}
                     onChange={(e) => setNewUser({...newUser, rank: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Họ và tên</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Họ và tên</label>
                   <input
                     type="text"
                     value={newUser.fullName}
                     onChange={(e) => setNewUser({...newUser, fullName: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
@@ -764,11 +764,11 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Vai trò</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Vai trò</label>
                   <select
                     value={newUser.role}
                     onChange={(e) => setNewUser({...newUser, role: e.target.value as UserRole})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
                     <option value="officer">Cán bộ huấn luyện</option>
                     <option value="viewer">Người xem</option>
@@ -777,11 +777,11 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 </div>
                 {newUser.role === 'officer' && (
                   <div>
-                    <label className="block text-xs font-medium text-[#172119] mb-1">Phạm vi Đại đội</label>
+                    <label className="block text-xs font-medium text-[#3A1B12] mb-1">Phạm vi Đại đội</label>
                     <select
                       value={newUser.companyId}
                       onChange={(e) => setNewUser({...newUser, companyId: e.target.value})}
-                      className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white"
+                      className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                     >
                       <option value="">Toàn đơn vị</option>
                       {companies.map((c) => (
@@ -796,28 +796,28 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                className="w-full py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
               >
                 Tạo tài khoản LAN
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-[#DFE4DC] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#DFE4DC] flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-[#172119]">
+          <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#DDD0B1] flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-[#3A1B12]">
                 Danh sách tài khoản nội bộ
               </h3>
-              <ShieldCheck className="w-4 h-4 text-[#2D5234]" />
+              <ShieldCheck className="w-4 h-4 text-[#7C1D1B]" />
             </div>
-            <div className="divide-y divide-[#EEF1EC]">
+            <div className="divide-y divide-[#EDE4CE]">
               {(data.users || []).map((u) => (
                 <div key={u.id} className="px-6 py-3 flex items-center justify-between text-sm">
                   <div>
-                    <p className="font-medium text-[#172119]">
+                    <p className="font-medium text-[#3A1B12]">
                       {u.rank} {u.fullName}
                     </p>
-                    <p className="text-xs text-[#556358]">
+                    <p className="text-xs text-[#6B4E3D]">
                       <span className="font-mono">{u.username}</span> · {ROLE_LABELS[u.role]}
                       {u.companyId ? ` · ${unitMap.get(u.companyId)}` : ''}
                     </p>
@@ -840,33 +840,33 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {/* TAB 5: BACKUP & UNIT SETTINGS */}
       {subTab === 'backup' && isCommander && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 bg-white border border-[#DFE4DC] rounded-lg p-6">
-            <h3 className="font-display text-base font-bold text-[#172119] mb-4">
+          <div className="lg:col-span-6 bg-white border border-[#DDD0B1] rounded-lg p-6">
+            <h3 className="font-display text-base font-bold text-[#3A1B12] mb-4">
               Thông tin đơn vị trên biểu mẫu báo cáo
             </h3>
             <form onSubmit={handleSaveUnitSettings} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Đơn vị cấp trên</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Đơn vị cấp trên</label>
                 <input
                   type="text"
                   value={parentUnitName}
                   onChange={(e) => setParentUnitName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">Tên đơn vị quản lý</label>
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên đơn vị quản lý</label>
                 <input
                   type="text"
                   value={unitName}
                   onChange={(e) => setUnitName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#172119] mb-1">
+                <label className="block text-xs font-medium text-[#3A1B12] mb-1">
                   Chỉ tiêu tỷ lệ Đạt chuẩn đơn vị (%)
                 </label>
                 <input
@@ -875,25 +875,25 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                   max={100}
                   value={passRateTarget}
                   onChange={(e) => setPassRateTarget(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                className="px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
               >
                 Lưu thông tin đơn vị
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-6 bg-white border border-[#DFE4DC] rounded-lg p-6 space-y-5">
+          <div className="lg:col-span-6 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-5">
             <div>
-              <h3 className="font-display text-base font-bold text-[#172119] flex items-center gap-2">
-                <Database className="w-4 h-4 text-[#2D5234]" />
+              <h3 className="font-display text-base font-bold text-[#3A1B12] flex items-center gap-2">
+                <Database className="w-4 h-4 text-[#7C1D1B]" />
                 Sao lưu & Khôi phục dữ liệu cục bộ (JSON)
               </h3>
-              <p className="text-xs text-[#556358] mt-1">
+              <p className="text-xs text-[#6B4E3D] mt-1">
                 Tải xuống toàn bộ cơ sở dữ liệu (đơn vị, hồ sơ, lịch thi, điểm số, thang chuẩn, nhật ký sức khỏe) thành 1 tệp JSON để lưu vào USB hoặc chuyển sang máy chủ LAN khác.
               </p>
             </div>
@@ -901,7 +901,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={handleDownloadBackup}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#2D5234] hover:bg-[#224028] text-white text-sm font-medium rounded cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Tải bản sao lưu JSON
@@ -909,7 +909,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DFE4DC] hover:bg-[#F0F2ED] text-[#172119] text-sm font-medium rounded cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#DDD0B1] hover:bg-[#EDE2C6] text-[#3A1B12] text-sm font-medium rounded cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Khôi phục từ tệp JSON
@@ -924,13 +924,13 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
             </div>
 
             {data.units.length === 0 && (
-              <div className="pt-4 border-t border-[#EEF1EC]">
-                <p className="text-xs text-[#556358] mb-2">
+              <div className="pt-4 border-t border-[#EDE4CE]">
+                <p className="text-xs text-[#6B4E3D] mb-2">
                   Đơn vị chưa có dữ liệu biên chế? Bạn có thể nạp nhanh bộ dữ liệu mẫu Tiểu đoàn 1.
                 </p>
                 <button
                   onClick={handleSeedSample}
-                  className="px-3.5 py-1.5 border border-[#DFE4DC] hover:bg-[#F0F2ED] text-xs font-medium text-[#172119] rounded cursor-pointer"
+                  className="px-3.5 py-1.5 border border-[#DDD0B1] hover:bg-[#EDE2C6] text-xs font-medium text-[#3A1B12] rounded cursor-pointer"
                 >
                   Nạp dữ liệu mẫu Tiểu đoàn 1
                 </button>
@@ -972,7 +972,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="bg-[#F6F7F4] border-b border-[#DFE4DC] text-xs font-semibold text-[#556358]">
+          <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
             <th className="py-2.5 px-4">Nhóm tuổi</th>
             <th className="py-2.5 px-4 text-right">Ngưỡng Giỏi</th>
             <th className="py-2.5 px-4 text-right">Ngưỡng Khá</th>
@@ -981,7 +981,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
             {editable && <th className="py-2.5 px-4 text-right">Lưu</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#EEF1EC] text-sm">
+        <tbody className="divide-y divide-[#EDE4CE] text-sm">
           {ageGroups.map((ag) => {
             const std = standards.find(
               (s) => s.exerciseId === exercise.id && s.gender === gender && s.ageGroup === ag
@@ -996,7 +996,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
 
             return (
               <tr key={ag}>
-                <td className="py-2.5 px-4 text-xs font-medium text-[#172119]">
+                <td className="py-2.5 px-4 text-xs font-medium text-[#3A1B12]">
                   {AGE_GROUP_LABELS[ag]}
                 </td>
                 <td className="py-2.5 px-4 text-right">
@@ -1008,7 +1008,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
                     onChange={(e) =>
                       setEdits({...edits, [key]: {...cur, gioi: e.target.value}})
                     }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DFE4DC] rounded disabled:bg-[#F6F7F4]"
+                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
                   />
                 </td>
                 <td className="py-2.5 px-4 text-right">
@@ -1020,7 +1020,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
                     onChange={(e) =>
                       setEdits({...edits, [key]: {...cur, kha: e.target.value}})
                     }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DFE4DC] rounded disabled:bg-[#F6F7F4]"
+                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
                   />
                 </td>
                 <td className="py-2.5 px-4 text-right">
@@ -1032,10 +1032,10 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
                     onChange={(e) =>
                       setEdits({...edits, [key]: {...cur, dat: e.target.value}})
                     }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DFE4DC] rounded disabled:bg-[#F6F7F4]"
+                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
                   />
                 </td>
-                <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[#556358]">
+                <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[#6B4E3D]">
                   {exercise.unit === 'dat_khong_dat'
                     ? 'Hoàn thành cự ly = Đạt'
                     : `G: ${formatMeasurementValue(Number(cur.gioi), exercise.unit)} · K: ${formatMeasurementValue(Number(cur.kha), exercise.unit)} · Đ: ${formatMeasurementValue(Number(cur.dat), exercise.unit)}`}
@@ -1059,7 +1059,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
                           return copy;
                         });
                       }}
-                      className="px-3 py-1 text-xs font-medium bg-[#2D5234] hover:bg-[#224028] disabled:opacity-35 text-white rounded cursor-pointer"
+                      className="px-3 py-1 text-xs font-medium bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-35 text-white rounded cursor-pointer"
                     >
                       Lưu
                     </button>
@@ -1071,7 +1071,7 @@ const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
         </tbody>
       </table>
       {exercise.unit === 'phut_giay' && (
-        <p className="mt-2 text-xs text-[#556358]">
+        <p className="mt-2 text-xs text-[#6B4E3D]">
           Lưu ý: Môn tính bằng phút:giây lưu ngưỡng theo tổng số giây (ví dụ <span className="font-mono">765</span> giây = <span className="font-mono">12:45</span>).
         </p>
       )}

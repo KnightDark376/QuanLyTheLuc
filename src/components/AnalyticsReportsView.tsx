@@ -29,7 +29,7 @@ const GRADE_STYLE: Record<GradeLevel, string> = {
   kha: 'text-[#1D5B8C] font-semibold',
   dat: 'text-[#9A6700] font-medium',
   khong_dat: 'text-[#B91C1C] font-semibold',
-  mien: 'text-[#556358]',
+  mien: 'text-[#6B4E3D]',
   chua_nhap: 'text-[#869288]',
 };
 
@@ -144,10 +144,10 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
       {/* Controls Bar (hidden when printing) */}
       <div className="no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-[#172119]">
+          <h2 className="font-display text-xl font-bold text-[#3A1B12]">
             Phân tích tiến bộ, Xếp hạng & Xuất báo cáo
           </h2>
-          <p className="text-xs text-[#556358] mt-0.5">
+          <p className="text-xs text-[#6B4E3D] mt-0.5">
             Theo dõi xu hướng toàn đơn vị, xuất bảng tính Excel và in biên bản chuẩn biểu mẫu
           </p>
         </div>
@@ -156,7 +156,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
           <select
             value={sessionId}
             onChange={(e) => setSessionId(e.target.value)}
-            className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+            className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
           >
             {data.sessions.map((s) => (
               <option key={s.id} value={s.id}>
@@ -168,7 +168,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
           <select
             value={companyFilter}
             onChange={(e) => setCompanyFilter(e.target.value)}
-            className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+            className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
           >
             <option value="all">Toàn đơn vị</option>
             {companies.map((c) => (
@@ -181,7 +181,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
           <button
             onClick={handleExportExcel}
             disabled={!selectedSession || exporting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2D5234] hover:bg-[#224028] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-4 h-4" />
             {exporting ? 'Đang xuất...' : 'Xuất Excel'}
@@ -190,7 +190,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
           <button
             onClick={() => window.print()}
             disabled={!selectedSession}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-[#DFE4DC] hover:bg-[#F0F2ED] text-[#172119] text-sm font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-[#DDD0B1] hover:bg-[#EDE2C6] text-[#3A1B12] text-sm font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             In biên bản
@@ -200,37 +200,37 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
 
       {/* Charts + Leaderboard (hidden on print so printed output is a clean military report sheet) */}
       <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#DFE4DC] rounded-lg p-6">
-          <h3 className="font-display text-base font-bold text-[#172119]">
+        <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg p-6">
+          <h3 className="font-display text-base font-bold text-[#3A1B12]">
             Xu hướng tiến bộ qua các đợt kiểm tra
           </h3>
-          <p className="text-xs text-[#556358] mb-4">
+          <p className="text-xs text-[#6B4E3D] mb-4">
             Biến động Tỷ lệ Đạt yêu cầu và Tỷ lệ Khá – Giỏi (%) theo thời gian
           </p>
           {trendData.length === 0 ? (
-            <div className="h-60 flex items-center justify-center text-sm text-[#556358]">
+            <div className="h-60 flex items-center justify-center text-sm text-[#6B4E3D]">
               Chưa đủ dữ liệu điểm qua các đợt kiểm tra để vẽ biểu đồ xu hướng.
             </div>
           ) : (
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{top: 8, right: 20, left: -10, bottom: 0}}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E8ECE5" vertical={false} />
-                  <XAxis dataKey="name" tick={{fontSize: 12, fill: '#556358'}} />
-                  <YAxis domain={[0, 100]} unit="%" tick={{fontSize: 12, fill: '#556358'}} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" vertical={false} />
+                  <XAxis dataKey="name" tick={{fontSize: 12, fill: '#6B4E3D'}} />
+                  <YAxis domain={[0, 100]} unit="%" tick={{fontSize: 12, fill: '#6B4E3D'}} />
                   <Tooltip contentStyle={{fontSize: '12px', borderRadius: '6px'}} />
                   <Legend wrapperStyle={{fontSize: '12px'}} />
                   <Line
                     type="monotone"
                     dataKey="Tỷ lệ Đạt (%)"
-                    stroke="#2D5234"
+                    stroke="#7C1D1B"
                     strokeWidth={2.5}
                     dot={{r: 4}}
                   />
                   <Line
                     type="monotone"
                     dataKey="Khá – Giỏi (%)"
-                    stroke="#A67C1E"
+                    stroke="#A87412"
                     strokeWidth={2}
                     dot={{r: 4}}
                   />
@@ -241,36 +241,36 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
         </div>
 
         {/* Top Performers Leaderboard */}
-        <div className="lg:col-span-5 bg-white border border-[#DFE4DC] rounded-lg p-6">
+        <div className="lg:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-display text-base font-bold text-[#172119]">
+              <h3 className="font-display text-base font-bold text-[#3A1B12]">
                 Quân nhân tiêu biểu đợt này
               </h3>
-              <p className="text-xs text-[#556358]">
+              <p className="text-xs text-[#6B4E3D]">
                 Xếp hạng theo điểm trung bình và thành tích vượt chuẩn
               </p>
             </div>
-            <Trophy className="w-4 h-4 text-[#A67C1E]" />
+            <Trophy className="w-4 h-4 text-[#A87412]" />
           </div>
 
           {leaderboard.length === 0 ? (
-            <p className="text-sm text-[#556358] py-10 text-center">
+            <p className="text-sm text-[#6B4E3D] py-10 text-center">
               Chưa có quân nhân đạt xếp loại Khá/Giỏi trong đợt này.
             </p>
           ) : (
-            <div className="divide-y divide-[#EEF1EC]">
+            <div className="divide-y divide-[#EDE4CE]">
               {leaderboard.map((row, idx) => (
                 <div key={row.soldier.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="font-mono tabular-nums text-xs font-semibold text-[#556358] w-5 text-right">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[#6B4E3D] w-5 text-right">
                       {idx + 1}.
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#172119] truncate">
+                      <p className="text-sm font-medium text-[#3A1B12] truncate">
                         {row.soldier.rank} {row.soldier.fullName}
                       </p>
-                      <p className="text-xs text-[#556358] truncate">
+                      <p className="text-xs text-[#6B4E3D] truncate">
                         {unitMap.get(row.soldier.companyId)} · 100m:{' '}
                         <span className="font-mono">{row.byEx.get('ex_100m')?.displayValue || '—'}</span> · Xà:{' '}
                         <span className="font-mono">{row.byEx.get('ex_xadon')?.displayValue || '—'}</span>
@@ -313,17 +313,17 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
       )}
 
       {/* Printable Report Table */}
-      <div className="bg-white border border-[#DFE4DC] rounded-lg overflow-hidden">
-        <div className="no-print px-6 py-4 border-b border-[#DFE4DC] flex items-center justify-between">
+      <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
+        <div className="no-print px-6 py-4 border-b border-[#DDD0B1] flex items-center justify-between">
           <div>
-            <h3 className="font-display text-base font-bold text-[#172119]">
+            <h3 className="font-display text-base font-bold text-[#3A1B12]">
               Bảng tổng hợp kết quả chi tiết
             </h3>
-            <p className="text-xs text-[#556358]">
+            <p className="text-xs text-[#6B4E3D]">
               {selectedSession ? `${selectedSession.title} · ${selectedSession.date}` : 'Chưa chọn đợt'}
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums text-[#556358]">
+          <span className="text-xs font-mono tabular-nums text-[#6B4E3D]">
             {sessionRows.length} quân nhân
           </span>
         </div>
@@ -331,7 +331,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#F6F7F4] border-b border-[#DFE4DC] text-xs font-semibold text-[#556358]">
+              <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
                 <th className="py-2.5 px-3 text-center">STT</th>
                 <th className="py-2.5 px-3">Mã QN</th>
                 <th className="py-2.5 px-3">Họ và tên</th>
@@ -346,26 +346,26 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                 <th className="py-2.5 px-3 text-center">Xếp loại</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF1EC] text-xs">
+            <tbody className="divide-y divide-[#EDE4CE] text-xs">
               {sessionRows.map(({soldier, byEx, overall}, idx) => (
-                <tr key={soldier.id} className="hover:bg-[#FAFBF9]">
-                  <td className="py-2 px-3 text-center font-mono tabular-nums text-[#556358]">
+                <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
+                  <td className="py-2 px-3 text-center font-mono tabular-nums text-[#6B4E3D]">
                     {idx + 1}
                   </td>
-                  <td className="py-2 px-3 font-mono tabular-nums text-[#556358]">{soldier.code}</td>
-                  <td className="py-2 px-3 font-medium text-[#172119]">{soldier.fullName}</td>
-                  <td className="py-2 px-3 text-[#556358]">{soldier.rank}</td>
-                  <td className="py-2 px-3 text-[#556358]">
+                  <td className="py-2 px-3 font-mono tabular-nums text-[#6B4E3D]">{soldier.code}</td>
+                  <td className="py-2 px-3 font-medium text-[#3A1B12]">{soldier.fullName}</td>
+                  <td className="py-2 px-3 text-[#6B4E3D]">{soldier.rank}</td>
+                  <td className="py-2 px-3 text-[#6B4E3D]">
                     {unitMap.get(soldier.companyId)}
                     {soldier.platoonId ? ` / ${unitMap.get(soldier.platoonId)}` : ''}
                   </td>
-                  <td className="py-2 px-3 text-[#556358]">
+                  <td className="py-2 px-3 text-[#6B4E3D]">
                     {AGE_GROUP_LABELS[getAgeGroup(soldier.birthYear)].replace('Nhóm ', 'N')}
                   </td>
                   {mandatoryExercises.map((ex) => {
                     const r = byEx.get(ex.id);
                     return (
-                      <td key={ex.id} className="py-2 px-3 text-right font-mono tabular-nums text-[#172119]">
+                      <td key={ex.id} className="py-2 px-3 text-right font-mono tabular-nums text-[#3A1B12]">
                         {r ? r.displayValue || '—' : '—'}
                       </td>
                     );

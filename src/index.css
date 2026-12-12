@@ -5,16 +5,16 @@
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-canvas: #F6F7F4;
-  --color-surface: #FFFFFF;
-  --color-surface-subtle: #F0F2ED;
-  --color-ink: #172119;
-  --color-ink-muted: #556358;
-  --color-line: #DFE4DC;
-  --color-olive: #2D5234;
-  --color-olive-hover: #224028;
-  --color-olive-soft: #EBF1EC;
-  --color-brass: #A67C1E;
+  --color-canvas: #F4ECD8;
+  --color-surface: #FFFDF8;
+  --color-surface-subtle: #EDE2C6;
+  --color-ink: #3A1B12;
+  --color-ink-muted: #6B4E3D;
+  --color-line: #DDD0B1;
+  --color-crimson: #7C1D1B;
+  --color-crimson-hover: #5E1312;
+  --color-crimson-soft: #F5E5DC;
+  --color-gold: #F5D67B;
 }
 
 @layer base {

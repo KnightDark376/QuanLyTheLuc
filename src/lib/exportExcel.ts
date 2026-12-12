@@ -28,20 +28,20 @@ export async function exportSessionToExcel(params: {
   rows.push([]);
 
   const headerRow: Row = [
-    {value: 'STT', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF', align: 'center'},
-    {value: 'Mã QN', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF', align: 'center'},
-    {value: 'Họ và tên', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF'},
-    {value: 'Quân hàm', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF'},
-    {value: 'Đơn vị', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF'},
-    {value: 'Nhóm tuổi', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF'},
+    {value: 'STT', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF', align: 'center'},
+    {value: 'Mã QN', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF', align: 'center'},
+    {value: 'Họ và tên', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF'},
+    {value: 'Quân hàm', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF'},
+    {value: 'Đơn vị', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF'},
+    {value: 'Nhóm tuổi', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF'},
     ...exercises.map((ex) => ({
       value: ex.name,
       fontWeight: 'bold' as const,
-      backgroundColor: '#2D5234',
+      backgroundColor: '#7C1D1B',
       textColor: '#FFFFFF',
       align: 'center' as const,
     })),
-    {value: 'Xếp loại chung', fontWeight: 'bold', backgroundColor: '#2D5234', textColor: '#FFFFFF', align: 'center'},
+    {value: 'Xếp loại chung', fontWeight: 'bold', backgroundColor: '#7C1D1B', textColor: '#FFFFFF', align: 'center'},
   ];
   rows.push(headerRow);
 

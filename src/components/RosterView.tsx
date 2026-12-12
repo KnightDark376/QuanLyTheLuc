@@ -41,7 +41,7 @@ const GRADE_TEXT_COLORS: Record<GradeLevel, string> = {
   kha: 'text-[#1D5B8C] font-semibold',
   dat: 'text-[#9A6700] font-medium',
   khong_dat: 'text-[#B91C1C] font-semibold',
-  mien: 'text-[#556358] font-medium',
+  mien: 'text-[#6B4E3D] font-medium',
   chua_nhap: 'text-[#869288]',
 };
 
@@ -235,10 +235,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
       {/* Header & Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-bold text-[#172119]">
+          <h2 className="font-display text-xl font-bold text-[#3A1B12]">
             Hồ sơ quân nhân theo biên chế
           </h2>
-          <p className="text-xs text-[#556358] mt-0.5 tabular-nums">
+          <p className="text-xs text-[#6B4E3D] mt-0.5 tabular-nums">
             Hiển thị {filteredSoldiers.length} / {data.soldiers.length} quân nhân
           </p>
         </div>
@@ -247,7 +247,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
           <button
             onClick={openCreateModal}
             disabled={companies.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#2D5234] hover:bg-[#224028] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Thêm quân nhân
@@ -255,15 +255,15 @@ export const RosterView: React.FC<RosterViewProps> = ({
         )}
       </div>
 
-      <div className="bg-white border border-[#DFE4DC] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white border border-[#DDD0B1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#556358] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#6B4E3D] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm họ tên, mã QN, cấp bậc..."
-            className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#F6F7F4] border border-[#DFE4DC] rounded focus:outline-none focus:bg-white focus:border-[#2D5234]"
+            className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#F4ECD8] border border-[#DDD0B1] rounded focus:outline-none focus:bg-white focus:border-[#7C1D1B]"
           />
         </div>
 
@@ -273,7 +273,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             setCompanyFilter(e.target.value);
             setPlatoonFilter('all');
           }}
-          className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+          className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
         >
           <option value="all">Tất cả Đại đội</option>
           {companies.map((c) => (
@@ -286,7 +286,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
         <select
           value={platoonFilter}
           onChange={(e) => setPlatoonFilter(e.target.value)}
-          className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+          className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
         >
           <option value="all">Tất cả Trung đội</option>
           {visiblePlatoons.map((p) => (
@@ -299,7 +299,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
         <select
           value={ageFilter}
           onChange={(e) => setAgeFilter(e.target.value)}
-          className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+          className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
         >
           <option value="all">Tất cả nhóm tuổi</option>
           {Object.entries(AGE_GROUP_LABELS).map(([k, label]) => (
@@ -312,7 +312,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
         <select
           value={healthFilter}
           onChange={(e) => setHealthFilter(e.target.value)}
-          className="px-3 py-1.5 text-sm bg-white border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+          className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
         >
           <option value="all">Mọi tình trạng sức khỏe</option>
           {Object.entries(HEALTH_CATEGORY_LABELS).map(([k, label]) => (
@@ -325,16 +325,16 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
       {/* Main Split: Table + Slide-Over Detail Panel */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className={`${selectedSoldier ? 'xl:col-span-7' : 'xl:col-span-12'} bg-white border border-[#DFE4DC] rounded-lg overflow-hidden`}>
+        <div className={`${selectedSoldier ? 'xl:col-span-7' : 'xl:col-span-12'} bg-white border border-[#DDD0B1] rounded-lg overflow-hidden`}>
           {filteredSoldiers.length === 0 ? (
-            <div className="p-10 text-center text-sm text-[#556358]">
+            <div className="p-10 text-center text-sm text-[#6B4E3D]">
               Không tìm thấy quân nhân nào phù hợp với điều kiện lọc hiện tại.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F6F7F4] border-b border-[#DFE4DC] text-xs font-semibold text-[#556358]">
+                  <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
                     <th className="py-2.5 px-3">Mã QN</th>
                     <th className="py-2.5 px-3">Họ tên & Cấp bậc</th>
                     <th className="py-2.5 px-3">Biên chế</th>
@@ -345,7 +345,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                     {canEdit && <th className="py-2.5 px-3 text-right">Thao tác</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF1EC] text-sm">
+                <tbody className="divide-y divide-[#EDE4CE] text-sm">
                   {filteredSoldiers.map((s) => {
                     const isSelected = selectedSoldier?.id === s.id;
                     const sResults = latestSession
@@ -362,29 +362,29 @@ export const RosterView: React.FC<RosterViewProps> = ({
                         key={s.id}
                         onClick={() => onSelectSoldier(s)}
                         className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#EBF1EC]' : 'hover:bg-[#F6F7F4]'
+                          isSelected ? 'bg-[#F5E5DC]' : 'hover:bg-[#F4ECD8]'
                         }`}
                       >
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-[#556358]">
+                        <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-[#6B4E3D]">
                           {s.code}
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="font-medium text-[#172119]">{s.fullName}</div>
-                          <div className="text-xs text-[#556358]">
+                          <div className="font-medium text-[#3A1B12]">{s.fullName}</div>
+                          <div className="text-xs text-[#6B4E3D]">
                             {s.rank}
                             {s.position ? ` · ${s.position}` : ''}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-xs text-[#556358]">
+                        <td className="py-2.5 px-3 text-xs text-[#6B4E3D]">
                           <div>{unitMap.get(s.companyId) || '—'}</div>
                           {s.platoonId && (
-                            <div className="text-[#78857A]">{unitMap.get(s.platoonId)}</div>
+                            <div className="text-[#856A56]">{unitMap.get(s.platoonId)}</div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#172119]">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#3A1B12]">
                           {calculateAge(s.birthYear)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#556358]">
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#6B4E3D]">
                           {calculateBmi(s.heightCm, s.weightKg)}
                         </td>
                         <td className="py-2.5 px-3 text-xs">
@@ -412,7 +412,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                               <button
                                 onClick={() => openEditModal(s)}
                                 title="Sửa hồ sơ"
-                                className="p-1.5 text-[#556358] hover:text-[#172119] hover:bg-[#E5EAE2] rounded transition-colors cursor-pointer"
+                                className="p-1.5 text-[#6B4E3D] hover:text-[#3A1B12] hover:bg-[#E6D9B8] rounded transition-colors cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -421,7 +421,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                               <button
                                 onClick={() => handleDeleteSoldier(s)}
                                 title="Xóa khỏi biên chế"
-                                className="p-1.5 text-[#556358] hover:text-[#B91C1C] hover:bg-[#FEE2E2] rounded transition-colors ml-1 cursor-pointer"
+                                className="p-1.5 text-[#6B4E3D] hover:text-[#B91C1C] hover:bg-[#FEE2E2] rounded transition-colors ml-1 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -439,74 +439,74 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
         {/* Soldier Detail Inspector */}
         {selectedSoldier && (
-          <div className="xl:col-span-5 bg-white border border-[#DFE4DC] rounded-lg p-6 space-y-5">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#EEF1EC]">
+          <div className="xl:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#EDE4CE]">
               <div>
-                <p className="text-xs font-mono text-[#556358]">
+                <p className="text-xs font-mono text-[#6B4E3D]">
                   {selectedSoldier.code} · {AGE_GROUP_LABELS[getAgeGroup(selectedSoldier.birthYear)]}
                 </p>
-                <h3 className="mt-1 font-display text-lg font-bold text-[#172119]">
+                <h3 className="mt-1 font-display text-lg font-bold text-[#3A1B12]">
                   {selectedSoldier.rank} {selectedSoldier.fullName}
                 </h3>
-                <p className="text-xs text-[#556358] mt-0.5">
+                <p className="text-xs text-[#6B4E3D] mt-0.5">
                   {selectedSoldier.position || 'Quân nhân'} · {unitMap.get(selectedSoldier.companyId)}
                   {selectedSoldier.platoonId ? ` / ${unitMap.get(selectedSoldier.platoonId)}` : ''}
                 </p>
               </div>
               <button
                 onClick={() => onSelectSoldier(null)}
-                className="p-1.5 text-[#556358] hover:text-[#172119] rounded hover:bg-[#F0F2ED] cursor-pointer"
+                className="p-1.5 text-[#6B4E3D] hover:text-[#3A1B12] rounded hover:bg-[#EDE2C6] cursor-pointer"
                 aria-label="Đóng chi tiết"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center py-2 border-b border-[#EEF1EC]">
+            <div className="grid grid-cols-3 gap-3 text-center py-2 border-b border-[#EDE4CE]">
               <div>
-                <p className="text-xs text-[#556358]">Năm sinh</p>
-                <p className="font-mono tabular-nums text-sm font-semibold text-[#172119] mt-0.5">
+                <p className="text-xs text-[#6B4E3D]">Năm sinh</p>
+                <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
                   {selectedSoldier.birthYear} ({calculateAge(selectedSoldier.birthYear)}t)
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#556358]">Thể hình</p>
-                <p className="font-mono tabular-nums text-sm font-semibold text-[#172119] mt-0.5">
+                <p className="text-xs text-[#6B4E3D]">Thể hình</p>
+                <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
                   {selectedSoldier.heightCm || '—'}cm / {selectedSoldier.weightKg || '—'}kg
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#556358]">Chỉ số BMI</p>
-                <p className="font-mono tabular-nums text-sm font-semibold text-[#172119] mt-0.5">
+                <p className="text-xs text-[#6B4E3D]">Chỉ số BMI</p>
+                <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
                   {calculateBmi(selectedSoldier.heightCm, selectedSoldier.weightKg)}
                 </p>
               </div>
             </div>
 
             <div>
-              <h4 className="text-xs font-semibold text-[#172119] mb-1">Tình trạng sức khỏe</h4>
-              <p className="text-sm text-[#172119]">
+              <h4 className="text-xs font-semibold text-[#3A1B12] mb-1">Tình trạng sức khỏe</h4>
+              <p className="text-sm text-[#3A1B12]">
                 {HEALTH_CATEGORY_LABELS[selectedSoldier.healthCategory]}
               </p>
               {selectedSoldier.healthNote && (
-                <p className="text-xs text-[#556358] mt-1">{selectedSoldier.healthNote}</p>
+                <p className="text-xs text-[#6B4E3D] mt-1">{selectedSoldier.healthNote}</p>
               )}
             </div>
 
             {soldierDetailHistory.chartData.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold text-[#172119] mb-2">
+                <h4 className="text-xs font-semibold text-[#3A1B12] mb-2">
                   Tiến bộ Xà đơn (lần) & Chạy 100m (giây)
                 </h4>
                 <div className="h-44 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={soldierDetailHistory.chartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E8ECE5" />
-                      <XAxis dataKey="dateLabel" tick={{fontSize: 11, fill: '#556358'}} />
-                      <YAxis tick={{fontSize: 11, fill: '#556358'}} width={32} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" />
+                      <XAxis dataKey="dateLabel" tick={{fontSize: 11, fill: '#6B4E3D'}} />
+                      <YAxis tick={{fontSize: 11, fill: '#6B4E3D'}} width={32} />
                       <Tooltip contentStyle={{fontSize: '12px', borderRadius: '6px'}} />
-                      <Line type="monotone" dataKey="xadon" name="Xà đơn (lần)" stroke="#2D5234" strokeWidth={2} dot={{r: 3}} />
-                      <Line type="monotone" dataKey="chay100" name="Chạy 100m (s)" stroke="#A67C1E" strokeWidth={2} dot={{r: 3}} />
+                      <Line type="monotone" dataKey="xadon" name="Xà đơn (lần)" stroke="#7C1D1B" strokeWidth={2} dot={{r: 3}} />
+                      <Line type="monotone" dataKey="chay100" name="Chạy 100m (s)" stroke="#A87412" strokeWidth={2} dot={{r: 3}} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -514,17 +514,17 @@ export const RosterView: React.FC<RosterViewProps> = ({
             )}
 
             <div>
-              <h4 className="text-xs font-semibold text-[#172119] mb-2">
+              <h4 className="text-xs font-semibold text-[#3A1B12] mb-2">
                 Lịch sử kết quả các đợt kiểm tra
               </h4>
               {soldierDetailHistory.sessions.length === 0 ? (
-                <p className="text-xs text-[#556358]">Chưa có kết quả kiểm tra nào được ghi nhận.</p>
+                <p className="text-xs text-[#6B4E3D]">Chưa có kết quả kiểm tra nào được ghi nhận.</p>
               ) : (
                 <div className="space-y-3">
                   {soldierDetailHistory.sessions.map(({session, overall, sResults}) => (
-                    <div key={session.id} className="border border-[#EEF1EC] rounded p-3">
+                    <div key={session.id} className="border border-[#EDE4CE] rounded p-3">
                       <div className="flex items-center justify-between text-xs mb-2">
-                        <span className="font-semibold text-[#172119]">{session.title}</span>
+                        <span className="font-semibold text-[#3A1B12]">{session.title}</span>
                         <span className={GRADE_TEXT_COLORS[overall.grade]}>
                           {GRADE_LABELS[overall.grade]}
                         </span>
@@ -534,8 +534,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
                           const ex = data.exercises.find((e) => e.id === r.exerciseId);
                           return (
                             <div key={r.id} className="flex items-center justify-between">
-                              <span className="text-[#556358] truncate">{ex?.name || r.exerciseId}:</span>
-                              <span className="font-mono tabular-nums text-[#172119]">
+                              <span className="text-[#6B4E3D] truncate">{ex?.name || r.exerciseId}:</span>
+                              <span className="font-mono tabular-nums text-[#3A1B12]">
                                 {r.displayValue || '—'}
                               </span>
                             </div>
@@ -554,14 +554,14 @@ export const RosterView: React.FC<RosterViewProps> = ({
       {/* Add / Edit Soldier Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#DFE4DC] rounded-lg w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EEF1EC]">
-              <h3 className="font-display text-lg font-bold text-[#172119]">
+          <div className="bg-white border border-[#DDD0B1] rounded-lg w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDE4CE]">
+              <h3 className="font-display text-lg font-bold text-[#3A1B12]">
                 {editingSoldier ? 'Cập nhật hồ sơ quân nhân' : 'Thêm quân nhân mới'}
               </h3>
               <button
                 onClick={() => setModalOpen(false)}
-                className="p-1 text-[#556358] hover:text-[#172119] cursor-pointer"
+                className="p-1 text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -570,22 +570,22 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <form onSubmit={handleSaveSoldier} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Mã quân nhân</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Mã quân nhân</label>
                   <input
                     type="text"
                     value={formState.code}
                     onChange={(e) => setFormState({...formState, code: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                     required
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Họ và tên</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Họ và tên</label>
                   <input
                     type="text"
                     value={formState.fullName}
                     onChange={(e) => setFormState({...formState, fullName: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                     required
                   />
                 </div>
@@ -593,30 +593,30 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Quân hàm</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Quân hàm</label>
                   <input
                     type="text"
                     value={formState.rank}
                     onChange={(e) => setFormState({...formState, rank: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Chức vụ</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Chức vụ</label>
                   <input
                     type="text"
                     value={formState.position}
                     onChange={(e) => setFormState({...formState, position: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Giới tính</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Giới tính</label>
                   <select
                     value={formState.gender}
                     onChange={(e) => setFormState({...formState, gender: e.target.value as 'nam' | 'nu'})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B]"
                   >
                     <option value="nam">Nam</option>
                     <option value="nu">Nữ</option>
@@ -626,7 +626,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Đại đội</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Đại đội</label>
                   <select
                     value={formState.companyId}
                     onChange={(e) => {
@@ -635,7 +635,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       setFormState({...formState, companyId: nextComp, platoonId: firstPlat});
                     }}
                     disabled={currentUser.role === 'officer' && Boolean(currentUser.companyId)}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B]"
                     required
                   >
                     {companies.map((c) => (
@@ -646,11 +646,11 @@ export const RosterView: React.FC<RosterViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Trung đội</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Trung đội</label>
                   <select
                     value={formState.platoonId}
                     onChange={(e) => setFormState({...formState, platoonId: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B]"
                   >
                     <option value="">— Không phân Trung đội —</option>
                     {modalPlatoons.map((p) => (
@@ -664,46 +664,46 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Năm sinh</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Năm sinh</label>
                   <input
                     type="number"
                     min={1965}
                     max={2010}
                     value={formState.birthYear}
                     onChange={(e) => setFormState({...formState, birthYear: Number(e.target.value)})}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Chiều cao (cm)</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Chiều cao (cm)</label>
                   <input
                     type="number"
                     value={formState.heightCm}
                     onChange={(e) => setFormState({...formState, heightCm: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Cân nặng (kg)</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Cân nặng (kg)</label>
                   <input
                     type="number"
                     value={formState.weightKg}
                     onChange={(e) => setFormState({...formState, weightKg: e.target.value})}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Phân loại sức khỏe</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Phân loại sức khỏe</label>
                   <select
                     value={formState.healthCategory}
                     onChange={(e) =>
                       setFormState({...formState, healthCategory: e.target.value as HealthCategory})
                     }
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded bg-white focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B]"
                   >
                     {Object.entries(HEALTH_CATEGORY_LABELS).map(([k, label]) => (
                       <option key={k} value={k}>
@@ -713,13 +713,13 @@ export const RosterView: React.FC<RosterViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#172119] mb-1">Ghi chú y tế</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Ghi chú y tế</label>
                   <input
                     type="text"
                     value={formState.healthNote}
                     onChange={(e) => setFormState({...formState, healthNote: e.target.value})}
                     placeholder="Tình trạng thể lực / chấn thương..."
-                    className="w-full px-3 py-1.5 text-sm border border-[#DFE4DC] rounded focus:outline-none focus:border-[#2D5234]"
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   />
                 </div>
               </div>
@@ -730,18 +730,18 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 </p>
               )}
 
-              <div className="pt-3 border-t border-[#EEF1EC] flex items-center justify-end gap-3">
+              <div className="pt-3 border-t border-[#EDE4CE] flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm text-[#556358] hover:text-[#172119] rounded cursor-pointer"
+                  className="px-4 py-2 text-sm text-[#6B4E3D] hover:text-[#3A1B12] rounded cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 bg-[#2D5234] hover:bg-[#224028] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors cursor-pointer"
                 >
                   {saving ? 'Đang lưu...' : editingSoldier ? 'Lưu thay đổi' : 'Thêm quân nhân'}
                 </button>
