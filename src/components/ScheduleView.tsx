@@ -1,7 +1,12 @@
 import React, {useMemo, useState} from 'react';
 import {Calendar, ClipboardEdit, Plus, Trash2, X} from 'lucide-react';
 import {api} from '../lib/api.ts';
-import {evaluateOverallSoldierGrade} from '../shared/scoring.ts';
+import {
+  computePeriodicMonthlyOrdinals,
+  evaluateOverallSoldierGrade,
+  formatDateVi,
+  predictPeriodicRoundForDraft,
+} from '../shared/scoring.ts';
 import type {AuthUser, BootstrapSnapshot, SessionStatus, TestSession} from '../shared/types.ts';
 
 interface ScheduleViewProps {
@@ -13,7 +18,7 @@ interface ScheduleViewProps {
 }
 
 const SESSION_TYPE_LABELS: Record<TestSession['sessionType'], string> = {
-  dinh_ky: 'Định kỳ',
+  dinh_ky: 'Định kỳ hàng tháng',
   dot_xuat: 'Đột xuất',
   tong_kiem_tra: 'Tổng kiểm tra năm',
 };
@@ -41,6 +46,21 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const isCommander = currentUser.role === 'commander';
   const companies = useMemo(() => data.units.filter((u) => u.type === 'company'), [data.units]);
   const unitMap = useMemo(() => new Map(data.units.map((u) => [u.id, u.name])), [data.units]);
+  const standardSets = useMemo(() => data.standardSets || [], [data.standardSets]);
+  const standardSetMap = useMemo(
+    () => new Map(standardSets.map((s) => [s.id, s.name])),
+    [standardSets]
+  );
+  const defaultStandardSetId = useMemo(
+    () => standardSets.find((s) => s.isDefault)?.id || standardSets[0]?.id || '',
+    [standardSets]
+  );
+
+  // Automatic monthly round ordinals (Lần 1, Lần 2, ...) strictly derived from session date
+  const periodicOrdinals = useMemo(
+    () => computePeriodicMonthlyOrdinals(data.sessions),
+    [data.sessions]
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TestSession | null>(null);
@@ -51,19 +71,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     location: 'Thao trường tổng hợp đơn vị',
     status: 'scheduled' as SessionStatus,
     unitScope: 'all',
+    standardSetId: '',
     notes: '',
   });
   const [saving, setSaving] = useState(false);
 
   const openCreate = () => {
+    const today = new Date().toISOString().slice(0, 10);
     setEditing(null);
     setForm({
       title: '',
       sessionType: 'dinh_ky',
-      date: new Date().toISOString().slice(0, 10),
+      date: today,
       location: 'Thao trường tổng hợp đơn vị',
       status: 'scheduled',
       unitScope: 'all',
+      standardSetId: defaultStandardSetId,
       notes: '',
     });
     setModalOpen(true);
@@ -78,6 +101,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       location: ses.location,
       status: ses.status,
       unitScope: ses.unitScope,
+      standardSetId: ses.standardSetId || defaultStandardSetId,
       notes: ses.notes,
     });
     setModalOpen(true);
@@ -176,6 +200,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               </thead>
               <tbody className="divide-y divide-[#EDE4CE] text-sm">
                 {data.sessions.map((ses) => {
+                  const periodicInfo =
+                    ses.sessionType === 'dinh_ky' ? periodicOrdinals.get(ses.id) : undefined;
                   const targetSoldiers =
                     ses.unitScope === 'all'
                       ? data.soldiers
@@ -200,13 +226,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     <tr key={ses.id} className="hover:bg-[#FBF7EC]">
                       <td className="py-3 px-4">
                         <div className="font-semibold text-[#3A1B12]">{ses.title}</div>
-                        <div className="text-xs text-[#6B4E3D] mt-0.5">
-                          {SESSION_TYPE_LABELS[ses.sessionType]}
-                          {ses.location ? ` · ${ses.location}` : ''}
+                        <div className="text-xs text-[#6B4E3D] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span
+                            className={
+                              periodicInfo ? 'font-semibold text-[#7C1D1B]' : 'font-medium text-[#6B4E3D]'
+                            }
+                          >
+                            {periodicInfo ? periodicInfo.fullLabel : SESSION_TYPE_LABELS[ses.sessionType]}
+                          </span>
+                          {ses.location && <span>· {ses.location}</span>}
+                          {standardSetMap.get(ses.standardSetId) && (
+                            <span>· {standardSetMap.get(ses.standardSetId)}</span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4 font-mono tabular-nums text-xs text-[#3A1B12] whitespace-nowrap">
-                        {ses.date}
+                        {formatDateVi(ses.date)}
                       </td>
                       <td className="py-3 px-4 text-xs text-[#6B4E3D]">
                         {ses.unitScope === 'all' ? 'Toàn đơn vị' : unitMap.get(ses.unitScope) || 'Đơn vị'}
@@ -275,7 +310,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#DDD0B1] rounded-lg w-full max-w-lg p-6">
+          <div className="bg-white border border-[#DDD0B1] rounded-lg w-full max-w-lg max-h-[92vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between pb-3 border-b border-[#EDE4CE]">
               <h3 className="font-display text-lg font-bold text-[#3A1B12]">
                 {editing ? 'Chỉnh sửa đợt kiểm tra' : 'Lập kế hoạch đợt kiểm tra mới'}
@@ -292,7 +327,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   type="text"
                   value={form.title}
                   onChange={(e) => setForm({...form, title: e.target.value})}
-                  placeholder="Ví dụ: Kiểm tra Thể lực Quý I/2027"
+                  placeholder={
+                    form.sessionType === 'dinh_ky' && form.date
+                      ? predictPeriodicRoundForDraft(data.sessions, form.date, editing?.id).suggestedTitle
+                      : 'Ví dụ: Kiểm tra Thể lực Đột xuất / Tổng kiểm tra năm'
+                  }
                   className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
                   required
                 />
@@ -308,7 +347,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     }
                     className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
-                    <option value="dinh_ky">Định kỳ</option>
+                    <option value="dinh_ky">Định kỳ hàng tháng</option>
                     <option value="tong_kiem_tra">Tổng kiểm tra năm</option>
                     <option value="dot_xuat">Đột xuất</option>
                   </select>
@@ -333,7 +372,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     onChange={(e) => setForm({...form, unitScope: e.target.value})}
                     className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
-                    <option value="all">Toàn Tiểu đoàn</option>
+                    <option value="all">Toàn đơn vị</option>
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -354,6 +393,25 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   </select>
                 </div>
               </div>
+
+              {standardSets.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">
+                    Bộ tiêu chuẩn áp dụng
+                  </label>
+                  <select
+                    value={form.standardSetId || defaultStandardSetId}
+                    onChange={(e) => setForm({...form, standardSetId: e.target.value})}
+                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
+                  >
+                    {standardSets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-[#3A1B12] mb-1">Địa điểm</label>
@@ -398,3 +456,4 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     </div>
   );
 };
+

@@ -61,6 +61,21 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
   const [sessionId, setSessionId] = useState<string>(
     data.sessions.find((s) => s.status === 'active')?.id || data.sessions[0]?.id || ''
   );
+  const currentSession = useMemo(
+    () => data.sessions.find((s) => s.id === sessionId) || data.sessions[0] || null,
+    [data.sessions, sessionId]
+  );
+  const activeStandardSetId = useMemo(() => {
+    if (currentSession?.standardSetId) return currentSession.standardSetId;
+    return (
+      data.standardSets?.find((s) => s.isDefault)?.id || data.standardSets?.[0]?.id || undefined
+    );
+  }, [currentSession, data.standardSets]);
+  const activeStandardSetName = useMemo(
+    () => data.standardSets?.find((s) => s.id === activeStandardSetId)?.name || '',
+    [data.standardSets, activeStandardSetId]
+  );
+
   const [companyId, setCompanyId] = useState<string>(
     currentUser.role === 'officer' && currentUser.companyId
       ? currentUser.companyId
@@ -199,7 +214,8 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
             Nhập kết quả nhanh & Tự động xếp loại
           </h2>
           <p className="text-xs text-[#6B4E3D] mt-0.5">
-            Tự động đối chiếu thang chuẩn QĐNDVN theo giới tính và nhóm tuổi · Thời gian 3000m nhập dạng <span className="font-mono">12:45</span>
+            {activeStandardSetName ? `Đang đối chiếu: ${activeStandardSetName} · ` : ''}
+            Thời gian nhập dạng <span className="font-mono">12&apos;30</span> hoặc <span className="font-mono">12:30</span>, giây dạng <span className="font-mono">13.3</span> hoặc <span className="font-mono">13&quot;3</span>
           </p>
         </div>
 
@@ -325,7 +341,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                   const key = `${soldier.id}::${ex.id}`;
                   const cell = drafts[key] || {value: '', isExempt: false};
                   const raw = cell.isExempt ? null : parseMeasurementInput(cell.value, ex.unit);
-                  const std = findStandard(data.standards, ex.id, soldier.gender, ageGroup);
+                  const std = findStandard(data.standards, ex.id, activeStandardSetId);
                   const grade = evaluateExerciseGrade(raw, ex, std, cell.isExempt, ageGroup);
                   return {
                     id: key,

@@ -16,11 +16,13 @@ import {
   getAllStandards,
   getAllUsersSafe,
   getBootstrapSnapshot,
+  getDefaultStandardSetId,
   getSettings,
   hasCommanderAccount,
   hashPassword,
   initDatabase,
   recalculateGradesForExercise,
+  recalculateGradesForSession,
   restoreFromBackup,
   seedSampleBattalionData,
   updateSettings,
@@ -391,6 +393,63 @@ app.post('/api/units', requireAuth, requireRoles('commander'), (req: AuthedReque
   res.status(201).json({id});
 });
 
+app.put('/api/units/:id', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
+  const unitId = String(req.params.id);
+  const existing = db.prepare('SELECT id, type FROM units WHERE id = ?').get(unitId) as
+    | {id: string; type: 'company' | 'platoon'}
+    | undefined;
+  if (!existing) {
+    res.status(404).json({error: 'Không tìm thấy đơn vị cần chỉnh sửa.'});
+    return;
+  }
+
+  const {name, code, type, parentId, commanderName} = req.body as Record<string, unknown>;
+  const cleanName = String(name || '').trim();
+  const cleanCode = String(code || '').trim().toUpperCase();
+  const unitType = type === 'platoon' ? 'platoon' : 'company';
+  const cleanParentId = unitType === 'platoon' && parentId ? String(parentId).trim() : null;
+
+  if (!cleanName || !cleanCode) {
+    res.status(400).json({error: 'Tên đơn vị và mã đơn vị không được để trống.'});
+    return;
+  }
+  if (unitType === 'platoon') {
+    if (existing.type === 'company') {
+      const childCount = db
+        .prepare('SELECT COUNT(*) as cnt FROM units WHERE parent_id = ?')
+        .get(unitId) as {cnt: number};
+      if (childCount.cnt > 0) {
+        res.status(400).json({error: 'Không thể đổi cấp Đại đội đang có Trung đội trực thuộc.'});
+        return;
+      }
+    }
+    if (!cleanParentId || cleanParentId === unitId) {
+      res.status(400).json({error: 'Trung đội phải thuộc về một Đại đội hợp lệ.'});
+      return;
+    }
+    const parentRow = db
+      .prepare("SELECT id FROM units WHERE id = ? AND type = 'company'")
+      .get(cleanParentId);
+    if (!parentRow) {
+      res.status(400).json({error: 'Đại đội trực thuộc không tồn tại.'});
+      return;
+    }
+  }
+
+  db.prepare(
+    'UPDATE units SET name = ?, code = ?, type = ?, parent_id = ?, commander_name = ? WHERE id = ?'
+  ).run(cleanName, cleanCode, unitType, cleanParentId, String(commanderName || '').trim(), unitId);
+
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'units',
+    actorName: req.user!.fullName,
+    summary: `Cập nhật thông tin đơn vị ${cleanName}`,
+    timestamp: new Date().toISOString(),
+  });
+  res.json({ok: true});
+});
+
 app.delete('/api/units/:id', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
   const unitId = String(req.params.id);
   const soldierCount = db
@@ -419,7 +478,9 @@ app.post('/api/soldiers', requireAuth, requireRoles('commander', 'officer'), (re
   const fullName = String(b.fullName || '').trim();
   const rank = String(b.rank || '').trim();
   const position = String(b.position || '').trim();
-  const birthYear = Number(b.birthYear);
+  const rawBirthDate = typeof b.birthDate === 'string' ? b.birthDate.trim() : '';
+  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate) ? rawBirthDate : '';
+  const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : Number(b.birthYear);
   const gender = b.gender === 'nu' ? 'nu' : 'nam';
   const companyId = String(b.companyId || '').trim();
   const platoonId = b.platoonId ? String(b.platoonId).trim() : null;
@@ -437,7 +498,7 @@ app.post('/api/soldiers', requireAuth, requireRoles('commander', 'officer'), (re
   }
 
   if (!code || !fullName || !rank || !companyId || Number.isNaN(birthYear) || birthYear < 1960 || birthYear > 2012) {
-    res.status(400).json({error: 'Thông tin quân nhân chưa đầy đủ hoặc năm sinh không hợp lệ.'});
+    res.status(400).json({error: 'Thông tin quân nhân chưa đầy đủ hoặc ngày sinh không hợp lệ.'});
     return;
   }
 
@@ -446,12 +507,12 @@ app.post('/api/soldiers', requireAuth, requireRoles('commander', 'officer'), (re
   try {
     db.prepare(`
       INSERT INTO soldiers (
-        id, code, full_name, rank, position, birth_year, gender,
+        id, code, full_name, rank, position, birth_year, birth_date, gender,
         company_id, platoon_id, height_cm, weight_kg,
         health_category, exempt_exercise_ids, health_note, active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `).run(
-      id, code, fullName, rank, position, birthYear, gender,
+      id, code, fullName, rank, position, birthYear, birthDate, gender,
       companyId, platoonId, heightCm, weightKg,
       healthCategory, JSON.stringify(exemptExerciseIds), healthNote, now, now
     );
@@ -493,7 +554,9 @@ app.put('/api/soldiers/:id', requireAuth, requireRoles('commander', 'officer'), 
   const fullName = String(b.fullName || '').trim();
   const rank = String(b.rank || '').trim();
   const position = String(b.position || '').trim();
-  const birthYear = Number(b.birthYear);
+  const rawBirthDate = typeof b.birthDate === 'string' ? b.birthDate.trim() : '';
+  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate) ? rawBirthDate : '';
+  const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : Number(b.birthYear);
   const gender = b.gender === 'nu' ? 'nu' : 'nam';
   const platoonId = b.platoonId ? String(b.platoonId).trim() : null;
   const heightCm = b.heightCm !== null && b.heightCm !== '' && b.heightCm !== undefined ? Number(b.heightCm) : null;
@@ -513,12 +576,12 @@ app.put('/api/soldiers/:id', requireAuth, requireRoles('commander', 'officer'), 
   try {
     db.prepare(`
       UPDATE soldiers SET
-        code = ?, full_name = ?, rank = ?, position = ?, birth_year = ?, gender = ?,
+        code = ?, full_name = ?, rank = ?, position = ?, birth_year = ?, birth_date = ?, gender = ?,
         company_id = ?, platoon_id = ?, height_cm = ?, weight_kg = ?,
         health_category = ?, exempt_exercise_ids = ?, health_note = ?, updated_at = ?
       WHERE id = ?
     `).run(
-      code, fullName, rank, position, birthYear, gender,
+      code, fullName, rank, position, birthYear, birthDate, gender,
       companyId, platoonId, heightCm, weightKg,
       healthCategory, JSON.stringify(exemptExerciseIds), healthNote, now, id
     );
@@ -564,6 +627,11 @@ app.post('/api/sessions', requireAuth, requireRoles('commander', 'officer'), (re
     ? String(b.status)
     : 'scheduled';
   const unitScope = String(b.unitScope || 'all');
+  const requestedSetId = typeof b.standardSetId === 'string' ? b.standardSetId.trim() : '';
+  const validSet = requestedSetId
+    ? (db.prepare('SELECT id FROM standard_sets WHERE id = ?').get(requestedSetId) as {id: string} | undefined)
+    : undefined;
+  const standardSetId = validSet ? validSet.id : getDefaultStandardSetId();
   const notes = String(b.notes || '').trim();
 
   if (!title || !date) {
@@ -574,9 +642,9 @@ app.post('/api/sessions', requireAuth, requireRoles('commander', 'officer'), (re
   const id = generateId('ses');
   const now = new Date().toISOString();
   db.prepare(`
-    INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, notes, created_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, title, sessionType, date, location, status, unitScope, notes, req.user!.fullName, now);
+    INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, title, sessionType, date, location, status, unitScope, standardSetId, notes, req.user!.fullName, now);
 
   broadcastEvent({
     type: 'sync:refresh',
@@ -590,6 +658,14 @@ app.post('/api/sessions', requireAuth, requireRoles('commander', 'officer'), (re
 
 app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), (req: AuthedRequest, res) => {
   const id = String(req.params.id);
+  const existing = db.prepare('SELECT standard_set_id FROM sessions WHERE id = ?').get(id) as
+    | {standard_set_id: string}
+    | undefined;
+  if (!existing) {
+    res.status(404).json({error: 'Không tìm thấy đợt kiểm tra.'});
+    return;
+  }
+
   const b = req.body as Record<string, unknown>;
   const title = String(b.title || '').trim();
   const sessionType = ['dinh_ky', 'dot_xuat', 'tong_kiem_tra'].includes(String(b.sessionType))
@@ -601,6 +677,11 @@ app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), 
     ? String(b.status)
     : 'scheduled';
   const unitScope = String(b.unitScope || 'all');
+  const requestedSetId = typeof b.standardSetId === 'string' ? b.standardSetId.trim() : existing.standard_set_id;
+  const validSet = requestedSetId
+    ? (db.prepare('SELECT id FROM standard_sets WHERE id = ?').get(requestedSetId) as {id: string} | undefined)
+    : undefined;
+  const standardSetId = validSet ? validSet.id : existing.standard_set_id || getDefaultStandardSetId();
   const notes = String(b.notes || '').trim();
 
   if (!title || !date) {
@@ -609,9 +690,13 @@ app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), 
   }
 
   db.prepare(`
-    UPDATE sessions SET title = ?, session_type = ?, date = ?, location = ?, status = ?, unit_scope = ?, notes = ?
+    UPDATE sessions SET title = ?, session_type = ?, date = ?, location = ?, status = ?, unit_scope = ?, standard_set_id = ?, notes = ?
     WHERE id = ?
-  `).run(title, sessionType, date, location, status, unitScope, notes, id);
+  `).run(title, sessionType, date, location, status, unitScope, standardSetId, notes, id);
+
+  if (standardSetId !== existing.standard_set_id) {
+    recalculateGradesForSession(id);
+  }
 
   broadcastEvent({
     type: 'sync:refresh',
@@ -655,6 +740,11 @@ app.post('/api/results/batch', requireAuth, requireRoles('commander', 'officer')
     return;
   }
 
+  const sessionRow = db
+    .prepare('SELECT standard_set_id FROM sessions WHERE id = ?')
+    .get(sessionId) as {standard_set_id: string} | undefined;
+  const sessionStandardSetId = sessionRow?.standard_set_id || getDefaultStandardSetId();
+
   const soldiersMap = new Map(getAllSoldiers().map((s) => [s.id, s]));
   const exercisesMap = new Map(getAllExercises().map((e) => [e.id, e]));
   const standards = getAllStandards();
@@ -691,7 +781,7 @@ app.post('/api/results/batch', requireAuth, requireRoles('commander', 'officer')
       const inputStr = String(entry.inputValue ?? '').trim();
       const rawVal = isExempt ? null : parseMeasurementInput(inputStr, exercise.unit);
       const ageGroup = getAgeGroup(soldier.birthYear);
-      const std = findStandard(standards, exercise.id, soldier.gender, ageGroup);
+      const std = findStandard(standards, exercise.id, sessionStandardSetId);
       const grade = evaluateExerciseGrade(rawVal, exercise, std, isExempt, ageGroup);
       const displayVal = isExempt ? 'Miễn' : formatMeasurementValue(rawVal, exercise.unit);
 
@@ -800,9 +890,13 @@ app.post('/api/exercises', requireAuth, requireRoles('commander'), (req: AuthedR
   const b = req.body as Record<string, unknown>;
   const name = String(b.name || '').trim();
   const code = String(b.code || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  const category = String(b.category || 'Nội dung khác').trim() || 'Nội dung khác';
   const unit = ['giay', 'phut_giay', 'lan', 'met', 'dat_khong_dat'].includes(String(b.unit))
     ? (String(b.unit) as Exercise['unit'])
     : 'lan';
+  const defaultUnitLabel =
+    unit === 'giay' ? 'Giây' : unit === 'phut_giay' ? 'Phút' : unit === 'lan' ? 'Lần' : unit === 'met' ? 'Mét' : 'Đạt/K.Đạt';
+  const unitLabel = String(b.unitLabel || defaultUnitLabel).trim() || defaultUnitLabel;
   const direction = ['lower_better', 'higher_better', 'pass_fail'].includes(String(b.direction))
     ? (String(b.direction) as Exercise['direction'])
     : unit === 'dat_khong_dat'
@@ -816,8 +910,8 @@ app.post('/api/exercises', requireAuth, requireRoles('commander'), (req: AuthedR
   const defaultKha = Number(b.khaThreshold ?? 8);
   const defaultDat = Number(b.datThreshold ?? 6);
 
-  if (!name || !code) {
-    res.status(400).json({error: 'Vui lòng nhập tên và mã bài kiểm tra.'});
+  if (!name || !code || Number.isNaN(defaultGioi) || Number.isNaN(defaultKha) || Number.isNaN(defaultDat)) {
+    res.status(400).json({error: 'Vui lòng nhập đầy đủ tên, mã bài kiểm tra và ngưỡng điểm hợp lệ.'});
     return;
   }
 
@@ -827,21 +921,19 @@ app.post('/api/exercises', requireAuth, requireRoles('commander'), (req: AuthedR
   db.exec('BEGIN');
   try {
     db.prepare(`
-      INSERT INTO exercises (id, code, name, unit, direction, is_mandatory, is_custom, description, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
-    `).run(id, code, name, unit, direction, isMandatory ? 1 : 0, description, maxOrder + 1);
+      INSERT INTO exercises (id, code, name, category, unit, unit_label, direction, is_mandatory, is_custom, description, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    `).run(id, code, name, category, unit, unitLabel, direction, isMandatory ? 1 : 0, description, maxOrder + 1);
 
     const insertStd = db.prepare(`
-      INSERT INTO standards (id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO standards (id, standard_set_id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
+      VALUES (?, ?, ?, 'nam', 'under_36', ?, ?, ?)
     `);
 
-    const genders: Array<'nam' | 'nu'> = ['nam', 'nu'];
-    const ageGroups: Array<'under_36' | '36_40' | '41_45' | 'over_45'> = ['under_36', '36_40', '41_45', 'over_45'];
-    for (const g of genders) {
-      for (const ag of ageGroups) {
-        insertStd.run(generateId('std'), id, g, ag, defaultGioi, defaultKha, defaultDat);
-      }
+    const allSets = db.prepare('SELECT id FROM standard_sets').all() as Array<{id: string}>;
+    const setIds = allSets.length > 0 ? allSets.map((s) => s.id) : [getDefaultStandardSetId()];
+    for (const setId of setIds) {
+      insertStd.run(generateId('std'), setId, id, defaultGioi, defaultKha, defaultDat);
     }
     db.exec('COMMIT');
   } catch {
@@ -883,11 +975,176 @@ app.put('/api/exercises/:id', requireAuth, requireRoles('commander'), (req: Auth
   res.json({ok: true});
 });
 
+app.post('/api/standard-sets', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
+  const b = req.body as Record<string, unknown>;
+  const name = String(b.name || '').trim();
+  const description = String(b.description || '').trim();
+  const cloneFromSetId = typeof b.cloneFromSetId === 'string' ? b.cloneFromSetId.trim() : '';
+  const isDefault = Boolean(b.isDefault);
+
+  if (name.length < 2) {
+    res.status(400).json({error: 'Vui lòng nhập tên bộ tiêu chuẩn (tối thiểu 2 ký tự).'});
+    return;
+  }
+
+  const id = generateId('stdset');
+  const now = new Date().toISOString();
+  const maxOrder = (db.prepare('SELECT COALESCE(MAX(sort_order), 0) as m FROM standard_sets').get() as {m: number}).m;
+  const sourceSetId =
+    cloneFromSetId &&
+    db.prepare('SELECT id FROM standard_sets WHERE id = ?').get(cloneFromSetId)
+      ? cloneFromSetId
+      : getDefaultStandardSetId();
+
+  db.exec('BEGIN');
+  try {
+    if (isDefault) {
+      db.exec('UPDATE standard_sets SET is_default = 0;');
+    }
+    db.prepare(`
+      INSERT INTO standard_sets (id, name, description, is_default, sort_order, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, name, description, isDefault ? 1 : 0, maxOrder + 1, now);
+
+    const exercises = db.prepare('SELECT id FROM exercises').all() as Array<{id: string}>;
+    const sourceRows = db
+      .prepare('SELECT exercise_id, gioi_threshold, kha_threshold, dat_threshold FROM standards WHERE standard_set_id = ?')
+      .all(sourceSetId) as Array<{exercise_id: string; gioi_threshold: number; kha_threshold: number; dat_threshold: number}>;
+    const sourceMap = new Map(sourceRows.map((r) => [r.exercise_id, r]));
+
+    const insertStd = db.prepare(`
+      INSERT INTO standards (id, standard_set_id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
+      VALUES (?, ?, ?, 'nam', 'under_36', ?, ?, ?)
+    `);
+    for (const ex of exercises) {
+      const src = sourceMap.get(ex.id);
+      insertStd.run(
+        generateId('std'),
+        id,
+        ex.id,
+        src ? Number(src.gioi_threshold) : 10,
+        src ? Number(src.kha_threshold) : 8,
+        src ? Number(src.dat_threshold) : 6
+      );
+    }
+    db.exec('COMMIT');
+  } catch {
+    db.exec('ROLLBACK');
+    res.status(500).json({error: 'Không thể tạo bộ tiêu chuẩn mới.'});
+    return;
+  }
+
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'standards',
+    actorName: req.user!.fullName,
+    summary: `Thêm bộ tiêu chuẩn: ${name}`,
+    timestamp: now,
+  });
+  res.status(201).json({id});
+});
+
+app.put('/api/standard-sets/:id', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
+  const id = String(req.params.id);
+  const existing = db.prepare('SELECT id, is_default FROM standard_sets WHERE id = ?').get(id) as
+    | {id: string; is_default: number}
+    | undefined;
+  if (!existing) {
+    res.status(404).json({error: 'Không tìm thấy bộ tiêu chuẩn.'});
+    return;
+  }
+
+  const b = req.body as Record<string, unknown>;
+  const name = String(b.name || '').trim();
+  const description = String(b.description || '').trim();
+  const makeDefault = Boolean(b.isDefault);
+
+  if (name.length < 2) {
+    res.status(400).json({error: 'Tên bộ tiêu chuẩn không được để trống.'});
+    return;
+  }
+
+  db.exec('BEGIN');
+  try {
+    if (makeDefault) {
+      db.exec('UPDATE standard_sets SET is_default = 0;');
+    }
+    db.prepare('UPDATE standard_sets SET name = ?, description = ?, is_default = ? WHERE id = ?').run(
+      name,
+      description,
+      makeDefault ? 1 : existing.is_default,
+      id
+    );
+    db.exec('COMMIT');
+  } catch {
+    db.exec('ROLLBACK');
+    res.status(500).json({error: 'Không thể cập nhật bộ tiêu chuẩn.'});
+    return;
+  }
+
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'standards',
+    actorName: req.user!.fullName,
+    summary: `Cập nhật bộ tiêu chuẩn: ${name}`,
+    timestamp: new Date().toISOString(),
+  });
+  res.json({ok: true});
+});
+
+app.delete('/api/standard-sets/:id', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
+  const id = String(req.params.id);
+  const allSets = db
+    .prepare('SELECT id, name, is_default FROM standard_sets ORDER BY is_default DESC, sort_order ASC')
+    .all() as Array<{id: string; name: string; is_default: number}>;
+
+  if (allSets.length <= 1) {
+    res.status(400).json({error: 'Hệ thống phải giữ lại tối thiểu 1 bộ tiêu chuẩn.'});
+    return;
+  }
+  const target = allSets.find((s) => s.id === id);
+  if (!target) {
+    res.status(404).json({error: 'Không tìm thấy bộ tiêu chuẩn cần xóa.'});
+    return;
+  }
+
+  const fallback = allSets.find((s) => s.id !== id)!;
+  const impactedSessions = db
+    .prepare('SELECT id FROM sessions WHERE standard_set_id = ?')
+    .all(id) as Array<{id: string}>;
+
+  db.exec('BEGIN');
+  try {
+    if (target.is_default) {
+      db.prepare('UPDATE standard_sets SET is_default = 1 WHERE id = ?').run(fallback.id);
+    }
+    db.prepare('UPDATE sessions SET standard_set_id = ? WHERE standard_set_id = ?').run(fallback.id, id);
+    db.prepare('DELETE FROM standard_sets WHERE id = ?').run(id);
+    db.exec('COMMIT');
+  } catch {
+    db.exec('ROLLBACK');
+    res.status(500).json({error: 'Không thể xóa bộ tiêu chuẩn.'});
+    return;
+  }
+
+  for (const ses of impactedSessions) {
+    recalculateGradesForSession(ses.id);
+  }
+
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'standards',
+    actorName: req.user!.fullName,
+    summary: `Xóa bộ tiêu chuẩn: ${target.name}`,
+    timestamp: new Date().toISOString(),
+  });
+  res.json({ok: true});
+});
+
 app.put('/api/standards', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
-  const {exerciseId, gender, ageGroup, gioiThreshold, khaThreshold, datThreshold} = req.body as Record<string, unknown>;
+  const {standardSetId, exerciseId, gioiThreshold, khaThreshold, datThreshold} = req.body as Record<string, unknown>;
   const exId = String(exerciseId || '');
-  const g = gender === 'nu' ? 'nu' : 'nam';
-  const ag = ['under_36', '36_40', '41_45', 'over_45'].includes(String(ageGroup)) ? String(ageGroup) : 'under_36';
+  const requestedSetId = typeof standardSetId === 'string' && standardSetId.trim() ? standardSetId.trim() : getDefaultStandardSetId();
   const gioi = Number(gioiThreshold);
   const kha = Number(khaThreshold);
   const dat = Number(datThreshold);
@@ -897,16 +1154,27 @@ app.put('/api/standards', requireAuth, requireRoles('commander'), (req: AuthedRe
     return;
   }
 
-  db.prepare(`
-    INSERT INTO standards (id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(exercise_id, gender, age_group) DO UPDATE SET
-      gioi_threshold = excluded.gioi_threshold,
-      kha_threshold = excluded.kha_threshold,
-      dat_threshold = excluded.dat_threshold
-  `).run(generateId('std'), exId, g, ag, gioi, kha, dat);
+  const setExists = db.prepare('SELECT id FROM standard_sets WHERE id = ?').get(requestedSetId);
+  if (!setExists) {
+    res.status(404).json({error: 'Không tìm thấy bộ tiêu chuẩn đang chỉnh sửa.'});
+    return;
+  }
 
-  recalculateGradesForExercise(exId);
+  try {
+    db.prepare(`
+      INSERT INTO standards (id, standard_set_id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
+      VALUES (?, ?, ?, 'nam', 'under_36', ?, ?, ?)
+      ON CONFLICT(standard_set_id, exercise_id) DO UPDATE SET
+        gioi_threshold = excluded.gioi_threshold,
+        kha_threshold = excluded.kha_threshold,
+        dat_threshold = excluded.dat_threshold
+    `).run(generateId('std'), requestedSetId, exId, gioi, kha, dat);
+  } catch {
+    res.status(500).json({error: 'Không thể lưu thang điểm chuẩn.'});
+    return;
+  }
+
+  recalculateGradesForExercise(exId, requestedSetId);
 
   broadcastEvent({
     type: 'sync:refresh',
@@ -1028,6 +1296,163 @@ app.post('/api/backup/restore', requireAuth, requireRoles('commander'), (req: Au
   } catch (err) {
     res.status(400).json({error: err instanceof Error ? err.message : 'Khôi phục dữ liệu thất bại.'});
   }
+});
+
+// ==================== RELEASE PACKAGE DOWNLOADS ====================
+
+const RELEASE_DIR = path.resolve(process.cwd(), 'release');
+const ALLOWED_RELEASE_FILES: Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'}> = [
+  {name: 'QuanLyTheLuc-TSQCB.exe', label: 'Ứng dụng Desktop Windows 64-bit (.exe)', category: 'exe'},
+  {name: 'USER_MANUAL.pdf', label: 'Hướng dẫn Sử dụng (PDF)', category: 'pdf'},
+  {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.0.0 (PDF)', category: 'pdf'},
+  {name: 'HUONG_DAN_NHANH.txt', label: 'Hướng dẫn khởi chạy nhanh (TXT)', category: 'doc'},
+  {name: 'USER_MANUAL.md', label: 'Hướng dẫn Sử dụng (Markdown)', category: 'doc'},
+  {name: 'RELEASE_NOTES.md', label: 'Ghi chú Phát hành (Markdown)', category: 'doc'},
+];
+const ALLOWED_RELEASE_SET = new Set(ALLOWED_RELEASE_FILES.map((f) => f.name));
+const downloadTokens = new Map<string, {filename: string; expiresAt: number}>();
+const releaseHashCache = new Map<string, {mtimeMs: number; size: number; sha256: string}>();
+const MAX_RELEASE_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MiB per chunk (safely under 32 MiB proxy limit)
+
+function getReleaseFileSha256(fullPath: string, stat: fs.Stats): string {
+  const cached = releaseHashCache.get(fullPath);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+    return cached.sha256;
+  }
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(fullPath, 'r');
+  try {
+    const chunkBuf = Buffer.allocUnsafe(1024 * 1024);
+    let bytesRead = 0;
+    while ((bytesRead = fs.readSync(fd, chunkBuf, 0, chunkBuf.length, null)) > 0) {
+      hash.update(chunkBuf.subarray(0, bytesRead));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  const sha256 = hash.digest('hex');
+  releaseHashCache.set(fullPath, {mtimeMs: stat.mtimeMs, size: stat.size, sha256});
+  return sha256;
+}
+
+app.get('/api/release/files', requireAuth, (_req, res) => {
+  const files: Array<{name: string; label: string; category: string; sizeBytes: number; sha256: string}> = [];
+  for (const item of ALLOWED_RELEASE_FILES) {
+    const fullPath = path.join(RELEASE_DIR, item.name);
+    try {
+      const stat = fs.statSync(fullPath);
+      if (stat.isFile()) {
+        files.push({
+          name: item.name,
+          label: item.label,
+          category: item.category,
+          sizeBytes: stat.size,
+          sha256: getReleaseFileSha256(fullPath, stat),
+        });
+      }
+    } catch {
+      // File not present in this runtime
+    }
+  }
+  res.json({files});
+});
+
+app.get('/api/release/chunk/:filename', requireAuth, (req, res) => {
+  const filename = String(req.params.filename || '');
+  if (!ALLOWED_RELEASE_SET.has(filename)) {
+    res.status(400).json({error: 'Tệp yêu cầu không hợp lệ.'});
+    return;
+  }
+  const fullPath = path.join(RELEASE_DIR, filename);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(fullPath);
+  } catch {
+    res.status(404).json({error: 'Không tìm thấy tệp phát hành.'});
+    return;
+  }
+
+  const start = Number(req.query.start ?? 0);
+  const requestedEnd = Number(req.query.end ?? Math.min(stat.size - 1, start + MAX_RELEASE_CHUNK_BYTES - 1));
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(requestedEnd) ||
+    start < 0 ||
+    start >= stat.size ||
+    requestedEnd < start
+  ) {
+    res.status(416).json({error: 'Phạm vi byte không hợp lệ.'});
+    return;
+  }
+
+  const end = Math.min(requestedEnd, stat.size - 1, start + MAX_RELEASE_CHUNK_BYTES - 1);
+  const length = end - start + 1;
+
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Length', String(length));
+  res.setHeader('Cache-Control', 'no-store');
+  const stream = fs.createReadStream(fullPath, {start, end});
+  stream.on('error', () => {
+    if (!res.headersSent) res.status(500).end();
+    else res.end();
+  });
+  stream.pipe(res);
+});
+
+app.post('/api/release/download-token', requireAuth, (req, res) => {
+  const filename = String((req.body as Record<string, unknown>)?.filename || '');
+  if (!ALLOWED_RELEASE_SET.has(filename)) {
+    res.status(400).json({error: 'Tệp yêu cầu không hợp lệ.'});
+    return;
+  }
+  const fullPath = path.join(RELEASE_DIR, filename);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({error: 'Không tìm thấy tệp phát hành.'});
+    return;
+  }
+
+  const now = Date.now();
+  for (const [k, v] of downloadTokens.entries()) {
+    if (v.expiresAt < now) downloadTokens.delete(k);
+  }
+
+  const token = crypto.randomBytes(24).toString('hex');
+  downloadTokens.set(token, {filename, expiresAt: now + 60_000});
+  res.json({token, url: `/api/release/download/${encodeURIComponent(filename)}?dt=${token}`});
+});
+
+app.get('/api/release/download/:filename', (req, res) => {
+  const filename = String(req.params.filename || '');
+  const token = String(req.query.dt || '');
+  if (!ALLOWED_RELEASE_SET.has(filename)) {
+    res.status(400).json({error: 'Tệp không hợp lệ.'});
+    return;
+  }
+  const record = downloadTokens.get(token);
+  if (!record || record.filename !== filename || record.expiresAt < Date.now()) {
+    downloadTokens.delete(token);
+    res.status(401).json({error: 'Liên kết tải xuống đã hết hạn hoặc không hợp lệ.'});
+    return;
+  }
+  downloadTokens.delete(token);
+
+  const fullPath = path.join(RELEASE_DIR, filename);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({error: 'Không tìm thấy tệp phát hành.'});
+    return;
+  }
+
+  // Stream with Transfer-Encoding: chunked (no Content-Length) to bypass 32 MiB HTTP/1.1 proxy buffers
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Accel-Buffering', 'no');
+  const stream = fs.createReadStream(fullPath, {highWaterMark: 64 * 1024});
+  stream.on('error', () => {
+    if (!res.headersSent) res.status(500).end();
+    else res.end();
+  });
+  stream.pipe(res);
 });
 
 // ==================== EXPORTS & VITE / STATIC MOUNTING ====================

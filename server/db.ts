@@ -15,6 +15,7 @@ import type {
   FitnessStandard,
   HealthLog,
   Soldier,
+  StandardSet,
   SystemSettings,
   TestResult,
   TestSession,
@@ -89,6 +90,7 @@ export function initDatabase(): void {
       rank TEXT NOT NULL,
       position TEXT NOT NULL DEFAULT '',
       birth_year INTEGER NOT NULL,
+      birth_date TEXT NOT NULL DEFAULT '',
       gender TEXT NOT NULL CHECK(gender IN ('nam', 'nu')),
       company_id TEXT NOT NULL REFERENCES units(id) ON DELETE RESTRICT,
       platoon_id TEXT REFERENCES units(id) ON DELETE SET NULL,
@@ -106,7 +108,9 @@ export function initDatabase(): void {
       id TEXT PRIMARY KEY,
       code TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Nội dung khác',
       unit TEXT NOT NULL CHECK(unit IN ('giay', 'phut_giay', 'lan', 'met', 'dat_khong_dat')),
+      unit_label TEXT NOT NULL DEFAULT '',
       direction TEXT NOT NULL CHECK(direction IN ('lower_better', 'higher_better', 'pass_fail')),
       is_mandatory INTEGER NOT NULL DEFAULT 1,
       is_custom INTEGER NOT NULL DEFAULT 0,
@@ -114,15 +118,25 @@ export function initDatabase(): void {
       sort_order INTEGER NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS standard_sets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS standards (
       id TEXT PRIMARY KEY,
+      standard_set_id TEXT NOT NULL DEFAULT 'stdset_hoc_vien' REFERENCES standard_sets(id) ON DELETE CASCADE,
       exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
-      gender TEXT NOT NULL CHECK(gender IN ('nam', 'nu')),
-      age_group TEXT NOT NULL CHECK(age_group IN ('under_36', '36_40', '41_45', 'over_45')),
+      gender TEXT NOT NULL DEFAULT 'nam',
+      age_group TEXT NOT NULL DEFAULT 'under_36',
       gioi_threshold REAL NOT NULL,
       kha_threshold REAL NOT NULL,
       dat_threshold REAL NOT NULL,
-      UNIQUE(exercise_id, gender, age_group)
+      UNIQUE(standard_set_id, exercise_id)
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
@@ -133,6 +147,7 @@ export function initDatabase(): void {
       location TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled', 'active', 'completed')),
       unit_scope TEXT NOT NULL DEFAULT 'all',
+      standard_set_id TEXT NOT NULL DEFAULT 'stdset_hoc_vien',
       notes TEXT NOT NULL DEFAULT '',
       created_by TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
@@ -182,88 +197,488 @@ function ensureDefaultSettings(): void {
   }
 }
 
-export function ensureDefaultExercisesAndStandards(): void {
-  const countRow = db.prepare('SELECT COUNT(*) as cnt FROM exercises').get() as {cnt: number};
-  if (countRow.cnt > 0) return;
+interface UnifiedExerciseSeed {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  unit: Exercise['unit'];
+  unitLabel: string;
+  direction: Exercise['direction'];
+  isMandatory: number;
+  description: string;
+  sortOrder: number;
+  gioi: number;
+  kha: number;
+  dat: number;
+}
 
-  const insertEx = db.prepare(`
-    INSERT INTO exercises (id, code, name, unit, direction, is_mandatory, is_custom, description, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+const UNIFIED_EXERCISES: UnifiedExerciseSeed[] = [
+  // 1. Sức nhanh
+  {
+    id: 'ex_100m',
+    code: 'CHAY_100M',
+    name: 'Chạy 100m',
+    category: 'Sức nhanh',
+    unit: 'giay',
+    unitLabel: 'Giây',
+    direction: 'lower_better',
+    isMandatory: 1,
+    description: 'Kiểm tra sức nhanh 100m (Giây)',
+    sortOrder: 1,
+    gioi: 13.3,
+    kha: 13.6,
+    dat: 14.0,
+  },
+  {
+    id: 'ex_50mx2',
+    code: 'CHAY_50MX2',
+    name: 'Chạy 50mx2',
+    category: 'Sức nhanh',
+    unit: 'giay',
+    unitLabel: 'Giây',
+    direction: 'lower_better',
+    isMandatory: 0,
+    description: 'Kiểm tra sức nhanh 50m x 2 (Giây)',
+    sortOrder: 2,
+    gioi: 16.3,
+    kha: 16.6,
+    dat: 17.0,
+  },
+  // 2. Sức mạnh
+  {
+    id: 'ex_xadon',
+    code: 'CO_TAY_XA_DON',
+    name: 'Co tay xà đơn',
+    category: 'Sức mạnh',
+    unit: 'lan',
+    unitLabel: 'Lần',
+    direction: 'higher_better',
+    isMandatory: 1,
+    description: 'Co tay xà đơn đúng kỹ thuật (Lần)',
+    sortOrder: 3,
+    gioi: 23,
+    kha: 19,
+    dat: 15,
+  },
+  {
+    id: 'ex_xakep',
+    code: 'CHONG_TAY_XA_KEP',
+    name: 'Chống tay xà kép',
+    category: 'Sức mạnh',
+    unit: 'lan',
+    unitLabel: 'Lần',
+    direction: 'higher_better',
+    isMandatory: 0,
+    description: 'Chống tay xà kép (Lần)',
+    sortOrder: 4,
+    gioi: 23,
+    kha: 20,
+    dat: 17,
+  },
+  {
+    id: 'ex_nangta',
+    code: 'NANG_TA_25KG',
+    name: 'Nâng tạ 25kg',
+    category: 'Sức mạnh',
+    unit: 'lan',
+    unitLabel: 'Lần',
+    direction: 'higher_better',
+    isMandatory: 0,
+    description: 'Nâng tạ 25kg (Lần)',
+    sortOrder: 5,
+    gioi: 32,
+    kha: 28,
+    dat: 24,
+  },
+  {
+    id: 'ex_nhayxa',
+    code: 'NHAY_XA',
+    name: 'Nhảy xa',
+    category: 'Sức mạnh',
+    unit: 'met',
+    unitLabel: 'Mét',
+    direction: 'higher_better',
+    isMandatory: 0,
+    description: 'Nhảy xa (Mét)',
+    sortOrder: 6,
+    gioi: 5.0,
+    kha: 4.7,
+    dat: 4.4,
+  },
+  {
+    id: 'ex_bat3buoc',
+    code: 'BAT_3_BUOC',
+    name: 'Bật 3 bước chụm chân',
+    category: 'Sức mạnh',
+    unit: 'met',
+    unitLabel: 'Mét',
+    direction: 'higher_better',
+    isMandatory: 0,
+    description: 'Bật 3 bước chụm chân (Mét)',
+    sortOrder: 7,
+    gioi: 7.7,
+    kha: 7.3,
+    dat: 6.9,
+  },
+  // 3. Sức bền
+  {
+    id: 'ex_3000m',
+    code: 'CHAY_3000M',
+    name: 'Chạy vũ trang 3000m',
+    category: 'Sức bền',
+    unit: 'phut_giay',
+    unitLabel: 'Phút',
+    direction: 'lower_better',
+    isMandatory: 1,
+    description: 'Chạy vũ trang 3000m (Phút)',
+    sortOrder: 8,
+    gioi: 750,
+    kha: 790,
+    dat: 830,
+  },
+  {
+    id: 'ex_3000m_thuong',
+    code: 'CHAY_3000M_THUONG',
+    name: 'Chạy 3000m',
+    category: 'Sức bền',
+    unit: 'phut_giay',
+    unitLabel: 'Phút',
+    direction: 'lower_better',
+    isMandatory: 0,
+    description: 'Chạy 3000m (Phút)',
+    sortOrder: 9,
+    gioi: 690,
+    kha: 730,
+    dat: 770,
+  },
+  // 4. Bài tập tổng hợp
+  {
+    id: 'ex_vc_100',
+    code: 'VUOT_VC_100M_100M',
+    name: 'Vượt v/c 100m+100m',
+    category: 'Bài tập tổng hợp',
+    unit: 'phut_giay',
+    unitLabel: 'Giây',
+    direction: 'lower_better',
+    isMandatory: 0,
+    description: 'Vượt vật cản 100m+100m',
+    sortOrder: 10,
+    gioi: 75,
+    kha: 80,
+    dat: 85,
+  },
+  {
+    id: 'ex_vc_k91',
+    code: 'VUOT_VC_K91',
+    name: 'Vượt v/c K91',
+    category: 'Bài tập tổng hợp',
+    unit: 'phut_giay',
+    unitLabel: 'Giây',
+    direction: 'lower_better',
+    isMandatory: 0,
+    description: 'Vượt vật cản K91',
+    sortOrder: 11,
+    gioi: 53,
+    kha: 58,
+    dat: 63,
+  },
+  // 5. Bơi
+  {
+    id: 'ex_boi',
+    code: 'BOI_TU_DO_3PHUT',
+    name: 'Bơi tự do/3 phút',
+    category: 'Bơi',
+    unit: 'met',
+    unitLabel: 'Mét',
+    direction: 'higher_better',
+    isMandatory: 1,
+    description: 'Bơi tự do trong 3 phút (Mét)',
+    sortOrder: 12,
+    gioi: 100,
+    kha: 80,
+    dat: 60,
+  },
+];
 
-  const defaults: Array<[string, string, string, string, string, number, number, string, number]> = [
-    ['ex_100m', 'CHAY_100M', 'Chạy 100m', 'giay', 'lower_better', 1, 0, 'Đánh giá sức nhanh theo chuẩn QĐNDVN (giây)', 1],
-    ['ex_3000m', 'CHAY_3000M', 'Chạy 3000m vũ trang', 'phut_giay', 'lower_better', 1, 0, 'Đánh giá sức bền mang trang bị (phút:giây)', 2],
-    ['ex_xadon', 'CO_TAY_XA_DON', 'Co tay xà đơn', 'lan', 'higher_better', 1, 0, 'Sức mạnh thân trên (số lần kéo chuẩn kỹ thuật)', 3],
-    ['ex_boi', 'BOI_100M', 'Bơi quân sự 100m', 'dat_khong_dat', 'pass_fail', 1, 0, 'Hoàn thành cự ly 100m không chạm đáy/bấu thành', 4],
-    ['ex_batxa', 'BAT_XA_TAI_CHO', 'Bật xa tại chỗ', 'met', 'higher_better', 0, 0, 'Nội dung bổ trợ sức bật đôi chân (mét)', 5],
-  ];
+interface StarterStandardSet {
+  id: string;
+  name: string;
+  description: string;
+  isDefault: number;
+  sortOrder: number;
+  overrides?: Record<string, {gioi: number; kha: number; dat: number}>;
+}
 
-  for (const row of defaults) {
-    insertEx.run(...row);
+const STARTER_STANDARD_SETS: StarterStandardSet[] = [
+  {
+    id: 'stdset_hoc_vien',
+    name: 'Tiêu chuẩn cho Học viên sĩ quan',
+    description: 'Bộ tiêu chuẩn mặc định cho học viên đào tạo sĩ quan',
+    isDefault: 1,
+    sortOrder: 1,
+  },
+  {
+    id: 'stdset_chien_si',
+    name: 'Tiêu chuẩn cho Chiến sĩ nghĩa vụ',
+    description: 'Áp dụng cho hạ sĩ quan, chiến sĩ nghĩa vụ tại ngũ',
+    isDefault: 0,
+    sortOrder: 2,
+    overrides: {
+      ex_100m: {gioi: 13.6, kha: 14.0, dat: 14.5},
+      ex_50mx2: {gioi: 16.6, kha: 17.0, dat: 17.5},
+      ex_xadon: {gioi: 20, kha: 16, dat: 12},
+      ex_xakep: {gioi: 20, kha: 17, dat: 14},
+      ex_nangta: {gioi: 28, kha: 24, dat: 20},
+      ex_nhayxa: {gioi: 4.8, kha: 4.5, dat: 4.2},
+      ex_bat3buoc: {gioi: 7.4, kha: 7.0, dat: 6.6},
+      ex_3000m: {gioi: 780, kha: 820, dat: 860},
+      ex_3000m_thuong: {gioi: 720, kha: 760, dat: 800},
+      ex_vc_100: {gioi: 78, kha: 83, dat: 88},
+      ex_vc_k91: {gioi: 56, kha: 61, dat: 66},
+      ex_boi: {gioi: 100, kha: 80, dat: 50},
+    },
+  },
+  {
+    id: 'stdset_sq_u36',
+    name: 'Tiêu chuẩn cho Sĩ quan và QNCN dưới 36 tuổi',
+    description: 'Áp dụng cho sĩ quan, quân nhân chuyên nghiệp dưới 36 tuổi',
+    isDefault: 0,
+    sortOrder: 3,
+    overrides: {
+      ex_100m: {gioi: 13.5, kha: 13.9, dat: 14.4},
+      ex_50mx2: {gioi: 16.5, kha: 16.9, dat: 17.4},
+      ex_xadon: {gioi: 21, kha: 17, dat: 13},
+      ex_xakep: {gioi: 21, kha: 18, dat: 15},
+      ex_nangta: {gioi: 30, kha: 26, dat: 22},
+      ex_nhayxa: {gioi: 4.85, kha: 4.55, dat: 4.25},
+      ex_bat3buoc: {gioi: 7.5, kha: 7.1, dat: 6.7},
+      ex_3000m: {gioi: 770, kha: 810, dat: 850},
+      ex_3000m_thuong: {gioi: 710, kha: 750, dat: 790},
+      ex_vc_100: {gioi: 77, kha: 82, dat: 87},
+      ex_vc_k91: {gioi: 55, kha: 60, dat: 65},
+      ex_boi: {gioi: 100, kha: 80, dat: 60},
+    },
+  },
+  {
+    id: 'stdset_sq_36_45',
+    name: 'Tiêu chuẩn cho Sĩ quan và QNCN từ 36 đến 45 tuổi',
+    description: 'Áp dụng cho sĩ quan, quân nhân chuyên nghiệp từ 36 đến 45 tuổi',
+    isDefault: 0,
+    sortOrder: 4,
+    overrides: {
+      ex_100m: {gioi: 14.3, kha: 14.8, dat: 15.4},
+      ex_50mx2: {gioi: 17.3, kha: 17.8, dat: 18.4},
+      ex_xadon: {gioi: 15, kha: 12, dat: 9},
+      ex_xakep: {gioi: 16, kha: 13, dat: 10},
+      ex_nangta: {gioi: 24, kha: 20, dat: 16},
+      ex_nhayxa: {gioi: 4.4, kha: 4.1, dat: 3.8},
+      ex_bat3buoc: {gioi: 6.9, kha: 6.5, dat: 6.1},
+      ex_3000m: {gioi: 840, kha: 880, dat: 930},
+      ex_3000m_thuong: {gioi: 780, kha: 820, dat: 870},
+      ex_vc_100: {gioi: 85, kha: 90, dat: 96},
+      ex_vc_k91: {gioi: 62, kha: 68, dat: 74},
+      ex_boi: {gioi: 80, kha: 60, dat: 50},
+    },
+  },
+];
+
+function ensureExerciseAndSessionColumns(): void {
+  const exCols = db.prepare('PRAGMA table_info(exercises)').all() as Array<{name: string}>;
+  const exColNames = new Set(exCols.map((c) => c.name));
+  if (!exColNames.has('category')) {
+    db.exec("ALTER TABLE exercises ADD COLUMN category TEXT NOT NULL DEFAULT 'Nội dung khác';");
+  }
+  if (!exColNames.has('unit_label')) {
+    db.exec("ALTER TABLE exercises ADD COLUMN unit_label TEXT NOT NULL DEFAULT '';");
   }
 
-  const insertStd = db.prepare(`
-    INSERT INTO standards (id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+  const sesCols = db.prepare('PRAGMA table_info(sessions)').all() as Array<{name: string}>;
+  const sesColNames = new Set(sesCols.map((c) => c.name));
+  if (!sesColNames.has('standard_set_id')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN standard_set_id TEXT NOT NULL DEFAULT 'stdset_hoc_vien';");
+  }
 
-  // Grounded QĐNDVN standards (Thông tư hướng dẫn rèn luyện thể lực quân nhân)
-  const stdRows: Array<[string, string, string, string, number, number, number]> = [
-    // Chạy 100m (seconds - lower is better)
-    ['std_100_m_1', 'ex_100m', 'nam', 'under_36', 13.5, 14.0, 14.6],
-    ['std_100_m_2', 'ex_100m', 'nam', '36_40', 14.2, 14.8, 15.5],
-    ['std_100_m_3', 'ex_100m', 'nam', '41_45', 14.8, 15.5, 16.3],
-    ['std_100_m_4', 'ex_100m', 'nam', 'over_45', 15.5, 16.2, 17.0],
-    ['std_100_f_1', 'ex_100m', 'nu', 'under_36', 15.8, 16.5, 17.5],
-    ['std_100_f_2', 'ex_100m', 'nu', '36_40', 16.5, 17.3, 18.2],
-    ['std_100_f_3', 'ex_100m', 'nu', '41_45', 17.2, 18.0, 19.0],
-    ['std_100_f_4', 'ex_100m', 'nu', 'over_45', 18.0, 18.8, 19.8],
+  const solCols = db.prepare('PRAGMA table_info(soldiers)').all() as Array<{name: string}>;
+  const solColNames = new Set(solCols.map((c) => c.name));
+  if (!solColNames.has('birth_date')) {
+    db.exec("ALTER TABLE soldiers ADD COLUMN birth_date TEXT NOT NULL DEFAULT '';");
+  }
+  // Populate realistic deterministic birth_date for existing soldiers that only have birth_year
+  const missingBirthDates = db
+    .prepare("SELECT id, birth_year FROM soldiers WHERE birth_date = '' OR birth_date IS NULL")
+    .all() as Array<{id: string; birth_year: number}>;
+  if (missingBirthDates.length > 0) {
+    const updateBd = db.prepare('UPDATE soldiers SET birth_date = ? WHERE id = ?');
+    missingBirthDates.forEach((row, idx) => {
+      const month = String(((idx * 3 + 2) % 12) + 1).padStart(2, '0');
+      const day = String(((idx * 7 + 5) % 27) + 1).padStart(2, '0');
+      updateBd.run(`${row.birth_year}-${month}-${day}`, row.id);
+    });
+  }
+}
 
-    // Chạy 3000m vũ trang (seconds - lower is better)
-    // Nam <=35: Giỏi <= 12:45 (765s), Khá <= 13:25 (805s), Đạt <= 14:10 (850s)
-    ['std_3k_m_1', 'ex_3000m', 'nam', 'under_36', 765, 805, 850],
-    ['std_3k_m_2', 'ex_3000m', 'nam', '36_40', 810, 855, 900],
-    ['std_3k_m_3', 'ex_3000m', 'nam', '41_45', 855, 900, 960],
-    ['std_3k_m_4', 'ex_3000m', 'nam', 'over_45', 900, 960, 1020],
-    ['std_3k_f_1', 'ex_3000m', 'nu', 'under_36', 870, 930, 990],
-    ['std_3k_f_2', 'ex_3000m', 'nu', '36_40', 920, 980, 1040],
-    ['std_3k_f_3', 'ex_3000m', 'nu', '41_45', 970, 1030, 1100],
-    ['std_3k_f_4', 'ex_3000m', 'nu', 'over_45', 1020, 1080, 1150],
+export function ensureDefaultExercisesAndStandards(): void {
+  ensureExerciseAndSessionColumns();
 
-    // Co tay xà đơn (reps - higher is better)
-    ['std_xd_m_1', 'ex_xadon', 'nam', 'under_36', 13, 10, 8],
-    ['std_xd_m_2', 'ex_xadon', 'nam', '36_40', 10, 8, 6],
-    ['std_xd_m_3', 'ex_xadon', 'nam', '41_45', 8, 6, 4],
-    ['std_xd_m_4', 'ex_xadon', 'nam', 'over_45', 6, 4, 3],
-    ['std_xd_f_1', 'ex_xadon', 'nu', 'under_36', 8, 6, 4],
-    ['std_xd_f_2', 'ex_xadon', 'nu', '36_40', 6, 4, 3],
-    ['std_xd_f_3', 'ex_xadon', 'nu', '41_45', 5, 3, 2],
-    ['std_xd_f_4', 'ex_xadon', 'nu', 'over_45', 4, 2, 1],
+  const migratedV3 = db
+    .prepare('SELECT value FROM settings WHERE key = ?')
+    .get('standards_schema_v3') as {value: string} | undefined;
+  const exCount = (db.prepare('SELECT COUNT(*) as cnt FROM exercises').get() as {cnt: number}).cnt;
+  const setCount = (db.prepare('SELECT COUNT(*) as cnt FROM standard_sets').get() as {cnt: number}).cnt;
 
-    // Bơi 100m (pass/fail: 1 = Đạt)
-    ['std_boi_m_1', 'ex_boi', 'nam', 'under_36', 1, 1, 1],
-    ['std_boi_m_2', 'ex_boi', 'nam', '36_40', 1, 1, 1],
-    ['std_boi_m_3', 'ex_boi', 'nam', '41_45', 1, 1, 1],
-    ['std_boi_m_4', 'ex_boi', 'nam', 'over_45', 1, 1, 1],
-    ['std_boi_f_1', 'ex_boi', 'nu', 'under_36', 1, 1, 1],
-    ['std_boi_f_2', 'ex_boi', 'nu', '36_40', 1, 1, 1],
-    ['std_boi_f_3', 'ex_boi', 'nu', '41_45', 1, 1, 1],
-    ['std_boi_f_4', 'ex_boi', 'nu', 'over_45', 1, 1, 1],
+  if (exCount > 0 && setCount > 0 && migratedV3?.value === '1') {
+    return;
+  }
 
-    // Bật xa tại chỗ (meters - higher is better)
-    ['std_bx_m_1', 'ex_batxa', 'nam', 'under_36', 2.4, 2.25, 2.1],
-    ['std_bx_m_2', 'ex_batxa', 'nam', '36_40', 2.25, 2.1, 1.95],
-    ['std_bx_m_3', 'ex_batxa', 'nam', '41_45', 2.1, 1.95, 1.8],
-    ['std_bx_m_4', 'ex_batxa', 'nam', 'over_45', 1.95, 1.8, 1.65],
-    ['std_bx_f_1', 'ex_batxa', 'nu', 'under_36', 1.95, 1.8, 1.65],
-    ['std_bx_f_2', 'ex_batxa', 'nu', '36_40', 1.85, 1.7, 1.55],
-    ['std_bx_f_3', 'ex_batxa', 'nu', '41_45', 1.75, 1.6, 1.45],
-    ['std_bx_f_4', 'ex_batxa', 'nu', 'over_45', 1.65, 1.5, 1.35],
-  ];
+  const now = new Date().toISOString();
+  const stdCols = db.prepare('PRAGMA table_info(standards)').all() as Array<{name: string}>;
+  const hasStandardSetId = stdCols.some((c) => c.name === 'standard_set_id');
 
-  for (const s of stdRows) {
-    insertStd.run(...s);
+  // Preserve any custom thresholds already stored in legacy v2 standards table before migrating schema
+  const legacyByExercise = new Map<string, {gioi: number; kha: number; dat: number}>();
+  if (!hasStandardSetId) {
+    const legacyRows = db
+      .prepare('SELECT exercise_id, gioi_threshold, kha_threshold, dat_threshold FROM standards')
+      .all() as Array<Record<string, unknown>>;
+    for (const r of legacyRows) {
+      const exId = String(r.exercise_id);
+      if (!legacyByExercise.has(exId)) {
+        legacyByExercise.set(exId, {
+          gioi: Number(r.gioi_threshold),
+          kha: Number(r.kha_threshold),
+          dat: Number(r.dat_threshold),
+        });
+      }
+    }
+  }
+
+  db.exec('BEGIN');
+  try {
+    // 1. Ensure starter standard sets exist when table is empty
+    const currentSetCount = (db.prepare('SELECT COUNT(*) as cnt FROM standard_sets').get() as {cnt: number}).cnt;
+    if (currentSetCount === 0) {
+      const insertSet = db.prepare(`
+        INSERT INTO standard_sets (id, name, description, is_default, sort_order, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      for (const s of STARTER_STANDARD_SETS) {
+        insertSet.run(s.id, s.name, s.description, s.isDefault, s.sortOrder, now);
+      }
+    }
+
+    // 2. Rebuild legacy standards table so it is keyed by UNIQUE(standard_set_id, exercise_id)
+    if (!hasStandardSetId) {
+      db.exec('DROP TABLE IF EXISTS standards;');
+      db.exec(`
+        CREATE TABLE standards (
+          id TEXT PRIMARY KEY,
+          standard_set_id TEXT NOT NULL DEFAULT 'stdset_hoc_vien' REFERENCES standard_sets(id) ON DELETE CASCADE,
+          exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+          gender TEXT NOT NULL DEFAULT 'nam',
+          age_group TEXT NOT NULL DEFAULT 'under_36',
+          gioi_threshold REAL NOT NULL,
+          kha_threshold REAL NOT NULL,
+          dat_threshold REAL NOT NULL,
+          UNIQUE(standard_set_id, exercise_id)
+        );
+      `);
+    }
+
+    // 3. Remove legacy unused 'ex_batxa' if it has no stored results
+    const batxaCount = db
+      .prepare("SELECT COUNT(*) as cnt FROM results WHERE exercise_id = 'ex_batxa'")
+      .get() as {cnt: number};
+    if (batxaCount.cnt === 0) {
+      db.prepare("DELETE FROM exercises WHERE id = 'ex_batxa'").run();
+    }
+
+    // 4. Upsert the 12 core exercises
+    const upsertEx = db.prepare(`
+      INSERT INTO exercises (id, code, name, category, unit, unit_label, direction, is_mandatory, is_custom, description, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        code = excluded.code,
+        name = excluded.name,
+        category = excluded.category,
+        unit = excluded.unit,
+        unit_label = excluded.unit_label,
+        direction = excluded.direction,
+        is_mandatory = excluded.is_mandatory,
+        description = excluded.description,
+        sort_order = excluded.sort_order
+    `);
+    for (const ex of UNIFIED_EXERCISES) {
+      upsertEx.run(
+        ex.id,
+        ex.code,
+        ex.name,
+        ex.category,
+        ex.unit,
+        ex.unitLabel,
+        ex.direction,
+        ex.isMandatory,
+        ex.description,
+        ex.sortOrder
+      );
+    }
+
+    // 5. Populate thresholds for every (standard_set, exercise) pair
+    const allSets = db.prepare('SELECT id FROM standard_sets').all() as Array<{id: string}>;
+    const allExRows = db.prepare('SELECT id FROM exercises').all() as Array<{id: string}>;
+    const baseExMap = new Map(UNIFIED_EXERCISES.map((e) => [e.id, e]));
+    const starterSetMap = new Map(STARTER_STANDARD_SETS.map((s) => [s.id, s]));
+
+    const insertStd = db.prepare(`
+      INSERT OR IGNORE INTO standards (id, standard_set_id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold)
+      VALUES (?, ?, ?, 'nam', 'under_36', ?, ?, ?)
+    `);
+
+    for (const setRow of allSets) {
+      const starter = starterSetMap.get(setRow.id);
+      for (const exRow of allExRows) {
+        const base = baseExMap.get(exRow.id);
+        const legacy = setRow.id === 'stdset_hoc_vien' ? legacyByExercise.get(exRow.id) : undefined;
+        const override = starter?.overrides?.[exRow.id];
+        const gioi = legacy?.gioi ?? override?.gioi ?? base?.gioi ?? 10;
+        const kha = legacy?.kha ?? override?.kha ?? base?.kha ?? 8;
+        const dat = legacy?.dat ?? override?.dat ?? base?.dat ?? 6;
+        insertStd.run(`std_${setRow.id}_${exRow.id}`, setRow.id, exRow.id, gioi, kha, dat);
+      }
+    }
+
+    // Convert any legacy pass/fail swimming raw values (1/0) into realistic meters (80m/40m)
+    db.prepare(
+      "UPDATE results SET raw_value = 80, display_value = '80m' WHERE exercise_id = 'ex_boi' AND is_exempt = 0 AND raw_value = 1"
+    ).run();
+    db.prepare(
+      "UPDATE results SET raw_value = 40, display_value = '40m' WHERE exercise_id = 'ex_boi' AND is_exempt = 0 AND raw_value = 0"
+    ).run();
+
+    // Ensure all sessions reference an existing standard set
+    const defaultSetRow =
+      (db.prepare('SELECT id FROM standard_sets WHERE is_default = 1 LIMIT 1').get() as {id: string} | undefined) ||
+      (db.prepare('SELECT id FROM standard_sets ORDER BY sort_order ASC LIMIT 1').get() as {id: string} | undefined);
+    const defaultSetId = defaultSetRow?.id || 'stdset_hoc_vien';
+    db.prepare(
+      "UPDATE sessions SET standard_set_id = ? WHERE standard_set_id IS NULL OR standard_set_id = '' OR standard_set_id NOT IN (SELECT id FROM standard_sets)"
+    ).run(defaultSetId);
+
+    db.prepare(
+      "INSERT INTO settings (key, value) VALUES ('standards_schema_v2', '1') ON CONFLICT(key) DO UPDATE SET value = '1'"
+    ).run();
+    db.prepare(
+      "INSERT INTO settings (key, value) VALUES ('standards_schema_v3', '1') ON CONFLICT(key) DO UPDATE SET value = '1'"
+    ).run();
+
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  for (const ex of UNIFIED_EXERCISES) {
+    recalculateGradesForExercise(ex.id);
   }
 }
 
@@ -318,10 +733,10 @@ export function seedSampleBattalionData(actorName: string): void {
 
     const insertSoldier = db.prepare(`
       INSERT INTO soldiers (
-        id, code, full_name, rank, position, birth_year, gender,
+        id, code, full_name, rank, position, birth_year, birth_date, gender,
         company_id, platoon_id, height_cm, weight_kg,
         health_category, exempt_exercise_ids, health_note, active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `);
 
     const soldiersSeed: Array<[string, string, string, string, string, number, string, string, string, number, number, string, string[], string]> = [
@@ -353,32 +768,36 @@ export function seedSampleBattalionData(actorName: string): void {
       ['s_24', 'QN-308', 'Phùng Đức Mạnh', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c3', 'u_c3_b2', 171, 63, 'loai_1', [], ''],
     ];
 
-    for (const s of soldiersSeed) {
+    soldiersSeed.forEach((s, idx) => {
+      const month = String(((idx * 3 + 2) % 12) + 1).padStart(2, '0');
+      const day = String(((idx * 7 + 5) % 27) + 1).padStart(2, '0');
+      const birthDate = `${s[5]}-${month}-${day}`;
       insertSoldier.run(
-        s[0], s[1], s[2], s[3], s[4], s[5], s[6],
+        s[0], s[1], s[2], s[3], s[4], s[5], birthDate, s[6],
         s[7], s[8], s[9], s[10], s[11], JSON.stringify(s[12]), s[13], now, now
       );
-    }
+    });
 
     // 3 Sessions (2 completed for progression chart + 1 upcoming scheduled)
+    const defaultSetId = getDefaultStandardSetId();
     const insertSession = db.prepare(`
-      INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, notes, created_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     insertSession.run(
       'ses_q3', 'Kiểm tra Thể lực Quý III/2026', 'dinh_ky', '2026-09-18',
-      'Sân vận động & Hồ bơi Trung đoàn', 'completed', 'all',
+      'Sân vận động & Hồ bơi Trung đoàn', 'completed', 'all', defaultSetId,
       'Kiểm tra định kỳ toàn Tiểu đoàn giai đoạn huấn luyện 2', actorName, now
     );
     insertSession.run(
       'ses_q4', 'Tổng kiểm tra Thể lực Cuối năm 2026', 'tong_kiem_tra', '2026-12-05',
-      'Thao trường tổng hợp Tiểu đoàn 1', 'active', 'all',
+      'Thao trường tổng hợp Tiểu đoàn 1', 'active', 'all', defaultSetId,
       'Đợt kiểm tra đánh giá danh hiệu đơn vị đạt tiêu chuẩn rèn luyện thể lực năm 2026', actorName, now
     );
     insertSession.run(
       'ses_q1_next', 'Kiểm tra Đầu năm & Sẵn sàng chiến đấu Quý I/2027', 'dinh_ky', '2027-01-20',
-      'Thao trường tổng hợp Tiểu đoàn 1', 'scheduled', 'all',
+      'Thao trường tổng hợp Tiểu đoàn 1', 'scheduled', 'all', defaultSetId,
       'Dự kiến kiểm tra đủ 4 nội dung bắt buộc cho 100% quân số', actorName, now
     );
 
@@ -391,35 +810,35 @@ export function seedSampleBattalionData(actorName: string): void {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    // Deterministic realistic scores for Q3 and Q4 (showing clear improvement in Q4)
+    // Deterministic realistic scores for Q3 and Q4 aligned with unified standards
     const basePerf: Record<string, [number, number, number, number]> = {
-      // [100m sec, 3000m sec, xadon reps, boi 1/0]
-      s_01: [14.0, 800, 11, 1],
-      s_02: [13.2, 745, 15, 1],
-      s_03: [13.4, 760, 14, 1],
-      s_04: [13.9, 795, 11, 1],
-      s_05: [13.3, 755, 14, 1],
-      s_06: [14.2, 820, 9, 1],
-      s_07: [14.1, 830, 10, 1],
-      s_08: [13.6, 775, 13, 1],
+      // [100m sec, 3000m sec, xadon reps, boi meters/3min]
+      s_01: [13.5, 780, 20, 85],
+      s_02: [13.1, 740, 24, 105],
+      s_03: [13.2, 745, 23, 100],
+      s_04: [13.6, 785, 19, 80],
+      s_05: [13.2, 748, 24, 105],
+      s_06: [13.9, 815, 16, 70],
+      s_07: [13.8, 820, 17, 75],
+      s_08: [13.4, 770, 21, 90],
 
-      s_09: [13.5, 760, 13, 1],
-      s_10: [13.1, 740, 16, 1],
-      s_11: [13.8, 790, 12, 1],
-      s_12: [14.8, 875, 7, 1], // Needs attention (Chưa đạt)
-      s_13: [13.7, 780, 12, 1],
-      s_14: [14.1, 815, 10, 1],
-      s_15: [15.5, 860, 8, 1],
-      s_16: [13.9, 805, 11, 1],
+      s_09: [13.3, 748, 23, 100],
+      s_10: [13.0, 735, 25, 110],
+      s_11: [13.5, 780, 20, 85],
+      s_12: [14.4, 860, 13, 55], // Needs attention (Chưa đạt)
+      s_13: [13.5, 775, 20, 85],
+      s_14: [13.8, 810, 17, 70],
+      s_15: [13.9, 820, 16, 75],
+      s_16: [13.7, 795, 19, 80],
 
-      s_17: [14.6, 840, 9, 1],
-      s_18: [13.4, 758, 14, 1],
-      s_19: [13.5, 762, 15, 1],
-      s_20: [14.0, 802, 11, 1],
-      s_21: [13.7, 785, 12, 1],
-      s_22: [14.3, 835, 9, 1],
-      s_23: [15.8, 930, 6, 1],
-      s_24: [14.7, 862, 7, 1], // Slightly below standard in Q3, improves in Q4
+      s_17: [13.7, 805, 18, 80],
+      s_18: [13.2, 746, 24, 105],
+      s_19: [13.3, 748, 23, 100],
+      s_20: [13.6, 788, 19, 85],
+      s_21: [13.5, 778, 20, 85],
+      s_22: [13.9, 822, 16, 65],
+      s_23: [14.0, 825, 15, 65],
+      s_24: [14.2, 850, 14, 55], // Improves in Q4
     };
 
     const exMap = new Map(exercises.map((e) => [e.id, e]));
@@ -430,7 +849,7 @@ export function seedSampleBattalionData(actorName: string): void {
       const ageGroup = getAgeGroup(soldier.birthYear);
 
       const sessionsToSeed: Array<{id: string; delta100: number; delta3k: number; deltaXd: number}> = [
-        {id: 'ses_q3', delta100: 0.25, delta3k: 18, deltaXd: -1},
+        {id: 'ses_q3', delta100: 0.2, delta3k: 15, deltaXd: -1},
         {id: 'ses_q4', delta100: 0, delta3k: 0, deltaXd: 0},
       ];
 
@@ -444,9 +863,10 @@ export function seedSampleBattalionData(actorName: string): void {
 
         // s_24 improved nicely in Q4!
         if (soldier.id === 's_24' && ses.id === 'ses_q4') {
-          vals.ex_100m = 14.3;
-          vals.ex_3000m = 825;
-          vals.ex_xadon = 9;
+          vals.ex_100m = 13.8;
+          vals.ex_3000m = 810;
+          vals.ex_xadon = 16;
+          vals.ex_boi = 70;
         }
 
         for (const exId of ['ex_100m', 'ex_3000m', 'ex_xadon', 'ex_boi']) {
@@ -455,7 +875,7 @@ export function seedSampleBattalionData(actorName: string): void {
             ses.id === 'ses_q4' &&
             (soldier.healthCategory === 'tam_mien' || soldier.exemptExerciseIds.includes(exId));
           const rawVal = isExempt ? null : vals[exId];
-          const std = findStandard(standards, exId, soldier.gender, ageGroup);
+          const std = findStandard(standards, exId, defaultSetId);
           const grade = evaluateExerciseGrade(rawVal, ex, std, isExempt, ageGroup);
           const display = isExempt ? 'Miễn' : formatMeasurementValue(rawVal, ex.unit);
 
@@ -563,6 +983,7 @@ export function mapSoldierRow(r: Record<string, unknown>): Soldier {
     rank: String(r.rank),
     position: String(r.position || ''),
     birthYear: Number(r.birth_year),
+    birthDate: String(r.birth_date || ''),
     gender: r.gender as 'nam' | 'nu',
     companyId: String(r.company_id),
     platoonId: r.platoon_id ? String(r.platoon_id) : null,
@@ -583,7 +1004,9 @@ export function getAllExercises(): Exercise[] {
     id: String(r.id),
     code: String(r.code),
     name: String(r.name),
+    category: String(r.category || 'Nội dung khác'),
     unit: r.unit as Exercise['unit'],
+    unitLabel: String(r.unit_label || ''),
     direction: r.direction as Exercise['direction'],
     isMandatory: Boolean(r.is_mandatory),
     isCustom: Boolean(r.is_custom),
@@ -592,13 +1015,35 @@ export function getAllExercises(): Exercise[] {
   }));
 }
 
+export function getAllStandardSets(): StandardSet[] {
+  const rows = db
+    .prepare('SELECT * FROM standard_sets ORDER BY is_default DESC, sort_order ASC, created_at ASC')
+    .all() as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    description: String(r.description || ''),
+    isDefault: Boolean(r.is_default),
+    sortOrder: Number(r.sort_order || 0),
+    createdAt: String(r.created_at || ''),
+  }));
+}
+
+export function getDefaultStandardSetId(): string {
+  const row =
+    (db.prepare('SELECT id FROM standard_sets WHERE is_default = 1 LIMIT 1').get() as {id: string} | undefined) ||
+    (db.prepare('SELECT id FROM standard_sets ORDER BY sort_order ASC LIMIT 1').get() as {id: string} | undefined);
+  return row?.id || 'stdset_hoc_vien';
+}
+
 export function getAllStandards(): FitnessStandard[] {
   const rows = db.prepare('SELECT * FROM standards').all() as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     id: String(r.id),
+    standardSetId: String(r.standard_set_id || 'stdset_hoc_vien'),
     exerciseId: String(r.exercise_id),
-    gender: r.gender as FitnessStandard['gender'],
-    ageGroup: r.age_group as FitnessStandard['ageGroup'],
+    gender: (r.gender as FitnessStandard['gender']) || 'nam',
+    ageGroup: (r.age_group as FitnessStandard['ageGroup']) || 'under_36',
     gioiThreshold: Number(r.gioi_threshold),
     khaThreshold: Number(r.kha_threshold),
     datThreshold: Number(r.dat_threshold),
@@ -606,6 +1051,7 @@ export function getAllStandards(): FitnessStandard[] {
 }
 
 export function getAllSessions(): TestSession[] {
+  const defaultSetId = getDefaultStandardSetId();
   const rows = db.prepare('SELECT * FROM sessions ORDER BY date DESC, created_at DESC').all() as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     id: String(r.id),
@@ -615,6 +1061,7 @@ export function getAllSessions(): TestSession[] {
     location: String(r.location || ''),
     status: r.status as TestSession['status'],
     unitScope: String(r.unit_scope || 'all'),
+    standardSetId: r.standard_set_id ? String(r.standard_set_id) : defaultSetId,
     notes: String(r.notes || ''),
     createdBy: String(r.created_by || ''),
     createdAt: String(r.created_at),
@@ -681,6 +1128,7 @@ export function getBootstrapSnapshot(includeUsers: boolean): BootstrapSnapshot {
     units: getAllUnits(),
     soldiers: getAllSoldiers(),
     exercises: getAllExercises(),
+    standardSets: getAllStandardSets(),
     standards: getAllStandards(),
     sessions: getAllSessions(),
     results: getAllResults(),
@@ -693,16 +1141,20 @@ export function getBootstrapSnapshot(includeUsers: boolean): BootstrapSnapshot {
 }
 
 /**
- * Re-evaluates all stored results for an exercise whenever standards change.
+ * Re-evaluates stored results for an exercise (optionally scoped to a specific standard set).
  */
-export function recalculateGradesForExercise(exerciseId: string): void {
+export function recalculateGradesForExercise(exerciseId: string, standardSetId?: string): void {
   const exercises = getAllExercises();
   const ex = exercises.find((e) => e.id === exerciseId);
   if (!ex) return;
   const standards = getAllStandards();
+  const defaultSetId = getDefaultStandardSetId();
   const soldiersMap = new Map(getAllSoldiers().map((s) => [s.id, s]));
+  const sessionsMap = new Map(getAllSessions().map((s) => [s.id, s]));
 
-  const rows = db.prepare('SELECT id, soldier_id, raw_value, is_exempt FROM results WHERE exercise_id = ?').all(exerciseId) as Array<Record<string, unknown>>;
+  const rows = db
+    .prepare('SELECT id, session_id, soldier_id, raw_value, is_exempt FROM results WHERE exercise_id = ?')
+    .all(exerciseId) as Array<Record<string, unknown>>;
   const updateStmt = db.prepare('UPDATE results SET grade = ?, display_value = ? WHERE id = ?');
 
   db.exec('BEGIN');
@@ -710,10 +1162,50 @@ export function recalculateGradesForExercise(exerciseId: string): void {
     for (const row of rows) {
       const soldier = soldiersMap.get(String(row.soldier_id));
       if (!soldier) continue;
+      const ses = sessionsMap.get(String(row.session_id));
+      const sesSetId = ses?.standardSetId || defaultSetId;
+      if (standardSetId && sesSetId !== standardSetId) continue;
+
       const ageGroup = getAgeGroup(soldier.birthYear);
       const isExempt = Boolean(row.is_exempt);
       const rawVal = row.raw_value !== null && row.raw_value !== undefined ? Number(row.raw_value) : null;
-      const std = findStandard(standards, exerciseId, soldier.gender, ageGroup);
+      const std = findStandard(standards, exerciseId, sesSetId);
+      const grade = evaluateExerciseGrade(rawVal, ex, std, isExempt, ageGroup);
+      const display = isExempt ? 'Miễn' : formatMeasurementValue(rawVal, ex.unit);
+      updateStmt.run(grade, display, String(row.id));
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+/**
+ * Re-evaluates all stored results inside a session when its applied standard set changes.
+ */
+export function recalculateGradesForSession(sessionId: string): void {
+  const ses = getAllSessions().find((s) => s.id === sessionId);
+  if (!ses) return;
+  const exercisesMap = new Map(getAllExercises().map((e) => [e.id, e]));
+  const standards = getAllStandards();
+  const soldiersMap = new Map(getAllSoldiers().map((s) => [s.id, s]));
+
+  const rows = db
+    .prepare('SELECT id, soldier_id, exercise_id, raw_value, is_exempt FROM results WHERE session_id = ?')
+    .all(sessionId) as Array<Record<string, unknown>>;
+  const updateStmt = db.prepare('UPDATE results SET grade = ?, display_value = ? WHERE id = ?');
+
+  db.exec('BEGIN');
+  try {
+    for (const row of rows) {
+      const soldier = soldiersMap.get(String(row.soldier_id));
+      const ex = exercisesMap.get(String(row.exercise_id));
+      if (!soldier || !ex) continue;
+      const ageGroup = getAgeGroup(soldier.birthYear);
+      const isExempt = Boolean(row.is_exempt);
+      const rawVal = row.raw_value !== null && row.raw_value !== undefined ? Number(row.raw_value) : null;
+      const std = findStandard(standards, ex.id, ses.standardSetId);
       const grade = evaluateExerciseGrade(rawVal, ex, std, isExempt, ageGroup);
       const display = isExempt ? 'Miễn' : formatMeasurementValue(rawVal, ex.unit);
       updateStmt.run(grade, display, String(row.id));
@@ -733,6 +1225,7 @@ export function exportFullBackup(): Record<string, unknown> {
     units: getAllUnits(),
     soldiers: getAllSoldiers(),
     exercises: getAllExercises(),
+    standardSets: getAllStandardSets(),
     standards: getAllStandards(),
     sessions: getAllSessions(),
     results: getAllResults(),
@@ -747,11 +1240,13 @@ export function restoreFromBackup(payload: Record<string, unknown>): void {
   const units = Array.isArray(payload.units) ? (payload.units as Unit[]) : [];
   const soldiers = Array.isArray(payload.soldiers) ? (payload.soldiers as Soldier[]) : [];
   const exercises = Array.isArray(payload.exercises) ? (payload.exercises as Exercise[]) : [];
+  const standardSets = Array.isArray(payload.standardSets) ? (payload.standardSets as StandardSet[]) : [];
   const standards = Array.isArray(payload.standards) ? (payload.standards as FitnessStandard[]) : [];
   const sessions = Array.isArray(payload.sessions) ? (payload.sessions as TestSession[]) : [];
   const results = Array.isArray(payload.results) ? (payload.results as TestResult[]) : [];
   const healthLogs = Array.isArray(payload.healthLogs) ? (payload.healthLogs as HealthLog[]) : [];
   const settings = (payload.settings || {}) as Partial<SystemSettings>;
+  const now = new Date().toISOString();
 
   db.exec('BEGIN');
   try {
@@ -759,6 +1254,7 @@ export function restoreFromBackup(payload: Record<string, unknown>): void {
     db.exec('DELETE FROM health_logs;');
     db.exec('DELETE FROM sessions;');
     db.exec('DELETE FROM standards;');
+    db.exec('DELETE FROM standard_sets;');
     db.exec('DELETE FROM exercises;');
     db.exec('DELETE FROM soldiers;');
     db.exec('UPDATE users SET company_id = NULL;');
@@ -778,42 +1274,106 @@ export function restoreFromBackup(payload: Record<string, unknown>): void {
     }
 
     const insertSoldier = db.prepare(`
-      INSERT INTO soldiers (id, code, full_name, rank, position, birth_year, gender, company_id, platoon_id, height_cm, weight_kg, health_category, exempt_exercise_ids, health_note, active, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      INSERT INTO soldiers (id, code, full_name, rank, position, birth_year, birth_date, gender, company_id, platoon_id, height_cm, weight_kg, health_category, exempt_exercise_ids, health_note, active, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `);
     for (const s of soldiers) {
       insertSoldier.run(
         String(s.id), String(s.code), String(s.fullName), String(s.rank), String(s.position || ''),
-        Number(s.birthYear), s.gender === 'nu' ? 'nu' : 'nam', String(s.companyId),
+        Number(s.birthYear), String(s.birthDate || ''), s.gender === 'nu' ? 'nu' : 'nam', String(s.companyId),
         s.platoonId ? String(s.platoonId) : null, s.heightCm ?? null, s.weightKg ?? null,
         String(s.healthCategory || 'loai_1'), JSON.stringify(Array.isArray(s.exemptExerciseIds) ? s.exemptExerciseIds : []),
-        String(s.healthNote || ''), String(s.createdAt || new Date().toISOString()), String(s.updatedAt || new Date().toISOString())
+        String(s.healthNote || ''), String(s.createdAt || now), String(s.updatedAt || now)
       );
     }
 
-    const insertEx = db.prepare('INSERT INTO exercises (id, code, name, unit, direction, is_mandatory, is_custom, description, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertEx = db.prepare('INSERT INTO exercises (id, code, name, category, unit, unit_label, direction, is_mandatory, is_custom, description, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const e of exercises) {
-      insertEx.run(String(e.id), String(e.code), String(e.name), String(e.unit), String(e.direction), e.isMandatory ? 1 : 0, e.isCustom ? 1 : 0, String(e.description || ''), Number(e.sortOrder || 0));
+      insertEx.run(
+        String(e.id),
+        String(e.code),
+        String(e.name),
+        String(e.category || 'Nội dung khác'),
+        String(e.unit),
+        String(e.unitLabel || ''),
+        String(e.direction),
+        e.isMandatory ? 1 : 0,
+        e.isCustom ? 1 : 0,
+        String(e.description || ''),
+        Number(e.sortOrder || 0)
+      );
     }
 
-    const insertStd = db.prepare('INSERT INTO standards (id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const insertSet = db.prepare('INSERT INTO standard_sets (id, name, description, is_default, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+    const setsToInsert: StandardSet[] =
+      standardSets.length > 0
+        ? standardSets
+        : [
+            {
+              id: 'stdset_hoc_vien',
+              name: 'Tiêu chuẩn mặc định',
+              description: '',
+              isDefault: true,
+              sortOrder: 1,
+              createdAt: now,
+            },
+          ];
+    for (const s of setsToInsert) {
+      insertSet.run(
+        String(s.id),
+        String(s.name),
+        String(s.description || ''),
+        s.isDefault ? 1 : 0,
+        Number(s.sortOrder || 0),
+        String(s.createdAt || now)
+      );
+    }
+    const fallbackSetId = setsToInsert.find((s) => s.isDefault)?.id || setsToInsert[0].id;
+
+    const insertStd = db.prepare(
+      'INSERT OR REPLACE INTO standards (id, standard_set_id, exercise_id, gender, age_group, gioi_threshold, kha_threshold, dat_threshold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
     for (const st of standards) {
-      insertStd.run(String(st.id), String(st.exerciseId), String(st.gender), String(st.ageGroup), Number(st.gioiThreshold), Number(st.khaThreshold), Number(st.datThreshold));
+      const setId = st.standardSetId ? String(st.standardSetId) : fallbackSetId;
+      insertStd.run(
+        String(st.id),
+        setId,
+        String(st.exerciseId),
+        String(st.gender || 'nam'),
+        String(st.ageGroup || 'under_36'),
+        Number(st.gioiThreshold),
+        Number(st.khaThreshold),
+        Number(st.datThreshold)
+      );
     }
 
-    const insertSes = db.prepare('INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertSes = db.prepare(
+      'INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
     for (const ses of sessions) {
-      insertSes.run(String(ses.id), String(ses.title), String(ses.sessionType), String(ses.date), String(ses.location || ''), String(ses.status || 'scheduled'), String(ses.unitScope || 'all'), String(ses.notes || ''), String(ses.createdBy || ''), String(ses.createdAt || new Date().toISOString()));
+      insertSes.run(
+        String(ses.id),
+        String(ses.title),
+        String(ses.sessionType),
+        String(ses.date),
+        String(ses.location || ''),
+        String(ses.status || 'scheduled'),
+        String(ses.unitScope || 'all'),
+        ses.standardSetId ? String(ses.standardSetId) : fallbackSetId,
+        String(ses.notes || ''),
+        String(ses.createdBy || ''),
+        String(ses.createdAt || now)
+      );
     }
 
     const insertRes = db.prepare('INSERT INTO results (id, session_id, soldier_id, exercise_id, raw_value, display_value, grade, is_exempt, note, recorded_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const r of results) {
-      insertRes.run(String(r.id), String(r.sessionId), String(r.soldierId), String(r.exerciseId), r.rawValue ?? null, String(r.displayValue || ''), String(r.grade || 'chua_nhap'), r.isExempt ? 1 : 0, String(r.note || ''), String(r.recordedBy || ''), String(r.updatedAt || new Date().toISOString()));
+      insertRes.run(String(r.id), String(r.sessionId), String(r.soldierId), String(r.exerciseId), r.rawValue ?? null, String(r.displayValue || ''), String(r.grade || 'chua_nhap'), r.isExempt ? 1 : 0, String(r.note || ''), String(r.recordedBy || ''), String(r.updatedAt || now));
     }
 
     const insertHealth = db.prepare('INSERT INTO health_logs (id, soldier_id, recorded_date, health_category, condition_title, exempt_exercise_ids, expected_recovery_date, notes, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const h of healthLogs) {
-      insertHealth.run(String(h.id), String(h.soldierId), String(h.recordedDate), String(h.healthCategory), String(h.conditionTitle), JSON.stringify(Array.isArray(h.exemptExerciseIds) ? h.exemptExerciseIds : []), String(h.expectedRecoveryDate || ''), String(h.notes || ''), String(h.recordedBy || ''), String(h.createdAt || new Date().toISOString()));
+      insertHealth.run(String(h.id), String(h.soldierId), String(h.recordedDate), String(h.healthCategory), String(h.conditionTitle), JSON.stringify(Array.isArray(h.exemptExerciseIds) ? h.exemptExerciseIds : []), String(h.expectedRecoveryDate || ''), String(h.notes || ''), String(h.recordedBy || ''), String(h.createdAt || now));
     }
 
     db.exec('COMMIT');

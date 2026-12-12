@@ -42,7 +42,7 @@ const NAV_ITEMS: Array<{id: NavTab; label: string; icon: React.ComponentType<{cl
   {id: 'schedule', label: 'Lịch kiểm tra', icon: Calendar},
   {id: 'health', label: 'Sổ sức khỏe', icon: HeartPulse},
   {id: 'analytics', label: 'Phân tích & Báo cáo', icon: BarChart3},
-  {id: 'settings', label: 'LAN & Quản trị', icon: Settings},
+  {id: 'settings', label: 'Cài đặt & Sao lưu', icon: Settings},
 ];
 
 export default function App() {
@@ -204,21 +204,18 @@ export default function App() {
   }
 
   const canEdit = currentUser.role === 'commander' || currentUser.role === 'officer';
-  const currentNavLabel = NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Tổng quan';
+  const unitDisplayName = snapshot?.settings.unitName || unitMeta.unitName || 'Đơn vị';
 
   return (
     <div className="min-h-screen bg-[#F4ECD8] flex">
-      {/* Desktop Left Sidebar (256px) */}
-      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-[#DDD0B1] min-h-screen sticky top-0 h-screen">
-        <div className="h-14 px-4 border-b border-[#DDD0B1] flex items-center gap-2.5">
-          <img
-            src="/assets/aistudio/image_703b6c36.png"
-            alt="Logo Trường Sĩ quan Công binh"
-            referrerPolicy="no-referrer"
-            className="w-8 h-8 rounded-full object-contain shrink-0"
-          />
-          <span className="font-display text-sm font-bold text-[#3A1B12] tracking-tight truncate">
-            Trường Sĩ quan Công binh
+      {/* Desktop Left Sidebar (256px) — Deep Crimson */}
+      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#7C1D1B] to-[#5B1312] text-white border-r border-[#4B0E0D] min-h-screen sticky top-0 h-screen">
+        <div className="h-16 px-4 border-b border-white/15 flex flex-col justify-center">
+          <span className="font-display text-sm font-bold text-white tracking-tight leading-snug truncate">
+            Quản lý thể lực quân nhân
+          </span>
+          <span className="text-[11px] font-medium text-[#F5D67B] leading-snug mt-0.5 truncate">
+            {unitDisplayName}
           </span>
         </div>
 
@@ -232,8 +229,8 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#F5E5DC] text-[#7C1D1B] font-semibold'
-                    : 'text-[#6B4E3D] hover:bg-[#F4ECD8] hover:text-[#3A1B12]'
+                    ? 'bg-[#F5D67B] text-[#4A1210] font-semibold shadow-xs'
+                    : 'text-[#F7E8D0] hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -244,34 +241,34 @@ export default function App() {
         </nav>
 
         {/* Live LAN Sync Status + Account Footer */}
-        <div className="p-4 border-t border-[#DDD0B1] space-y-3">
+        <div className="p-4 border-t border-white/15 space-y-3 bg-[#4F100F]/45">
           <div className="flex items-center justify-between text-xs">
-            <span className="flex items-center gap-2 text-[#6B4E3D]">
+            <span className="flex items-center gap-2 text-[#F7E8D0]/85">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
-                  wsConnected ? 'bg-[#16A34A]' : 'bg-[#D97706]'
+                  wsConnected ? 'bg-[#4ADE80]' : 'bg-[#FBBF24]'
                 }`}
               />
               {wsConnected ? 'Đồng bộ LAN' : 'Đang kết nối lại'}
             </span>
-            <span className="font-mono tabular-nums text-[#3A1B12]">
+            <span className="font-mono tabular-nums text-[#F5D67B]">
               {Math.max(1, activeClients.length)} máy
             </span>
           </div>
 
-          <div className="pt-2 border-t border-[#EDE4CE] flex items-center justify-between gap-2">
+          <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#3A1B12] truncate">
+              <p className="text-xs font-semibold text-white truncate">
                 {currentUser.rank} {currentUser.fullName}
               </p>
-              <p className="text-[11px] text-[#6B4E3D] truncate">
+              <p className="text-[11px] text-[#F5D67B]/90 truncate">
                 {ROLE_LABELS[currentUser.role]}
               </p>
             </div>
             <button
               onClick={handleLogout}
               title="Đăng xuất"
-              className="p-1.5 text-[#6B4E3D] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded transition-colors shrink-0 cursor-pointer"
+              className="p-1.5 text-[#F7E8D0]/80 hover:text-white hover:bg-white/15 rounded transition-colors shrink-0 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -279,28 +276,28 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Drawer Navigation */}
+      {/* Mobile Drawer Navigation — Deep Crimson */}
       {mobileNavOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
-          <div className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-[#DDD0B1] z-10">
-            <div className="h-14 px-4 border-b border-[#DDD0B1] flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <img
-                  src="/assets/aistudio/image_703b6c36.png"
-                  alt="Logo Trường Sĩ quan Công binh"
-                  referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full object-contain shrink-0"
-                />
-                <span className="font-display text-sm font-bold text-[#3A1B12] truncate">
-                  Trường Sĩ quan Công binh
-                </span>
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileNavOpen(false)} />
+          <div className="relative w-64 max-w-[80vw] bg-gradient-to-b from-[#7C1D1B] to-[#5B1312] text-white h-full flex flex-col border-r border-[#4B0E0D] z-10">
+            <div className="h-16 px-4 border-b border-white/15 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-display text-sm font-bold text-white leading-snug truncate">
+                  Quản lý thể lực quân nhân
+                </div>
+                <div className="text-[11px] font-medium text-[#F5D67B] leading-snug mt-0.5 truncate">
+                  {unitDisplayName}
+                </div>
               </div>
-              <button onClick={() => setMobileNavOpen(false)} className="p-1.5 text-[#6B4E3D]">
+              <button
+                onClick={() => setMobileNavOpen(false)}
+                className="p-1.5 text-[#F7E8D0] hover:text-white rounded shrink-0"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1">
+            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -311,22 +308,27 @@ export default function App() {
                       setActiveTab(item.id);
                       setMobileNavOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded ${
-                      active ? 'bg-[#F5E5DC] text-[#7C1D1B] font-semibold' : 'text-[#6B4E3D]'
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded transition-colors ${
+                      active
+                        ? 'bg-[#F5D67B] text-[#4A1210] font-semibold'
+                        : 'text-[#F7E8D0] hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-[#DDD0B1] flex items-center justify-between">
-              <div className="text-xs">
-                <div className="font-semibold text-[#3A1B12]">{currentUser.fullName}</div>
-                <div className="text-[#6B4E3D]">{ROLE_LABELS[currentUser.role]}</div>
+            <div className="p-4 border-t border-white/15 flex items-center justify-between bg-[#4F100F]/45">
+              <div className="text-xs min-w-0">
+                <div className="font-semibold text-white truncate">{currentUser.fullName}</div>
+                <div className="text-[#F5D67B]/90 truncate">{ROLE_LABELS[currentUser.role]}</div>
               </div>
-              <button onClick={handleLogout} className="text-xs text-[#B91C1C] font-medium">
+              <button
+                onClick={handleLogout}
+                className="text-xs text-[#F7E8D0] hover:text-white font-medium shrink-0"
+              >
                 Đăng xuất
               </button>
             </div>
@@ -336,22 +338,31 @@ export default function App() {
 
       {/* Right Main Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar Contract: Breadcrumb on left + at most 1-2 primary actions on right */}
-        <header className="no-print h-14 bg-white border-b border-[#DDD0B1] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        {/* Top Bar — Deep Crimson with Official School Emblem, Name & Motto */}
+        <header className="no-print h-16 bg-gradient-to-r from-[#7C1D1B] to-[#5E1312] text-white border-b-2 border-[#D4AF37]/80 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-1.5 text-[#6B4E3D] hover:text-[#3A1B12] rounded"
+              className="lg:hidden p-1.5 text-[#F7E8D0] hover:text-white hover:bg-white/10 rounded shrink-0"
               aria-label="Mở menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-sm truncate">
-              <span className="text-[#6B4E3D] hidden sm:inline truncate">
-                {snapshot?.settings.unitName || 'Đơn vị'}
-              </span>
-              <span className="text-[#B59E7C] hidden sm:inline">/</span>
-              <span className="font-semibold text-[#3A1B12] truncate">{currentNavLabel}</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/assets/aistudio/image_703b6c36.png"
+                alt="Logo Trường Sĩ quan Công binh"
+                referrerPolicy="no-referrer"
+                className="w-10 h-10 rounded-full object-contain bg-white p-0.5 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="font-display text-sm sm:text-base font-bold tracking-[0.01em] text-white leading-tight whitespace-nowrap truncate">
+                  TRƯỜNG SĨ QUAN CÔNG BINH
+                </div>
+                <div className="mt-0.5 text-[8.5px] sm:text-[9.5px] font-semibold tracking-[0.02em] text-[#F5D67B] leading-none whitespace-nowrap truncate">
+                  KỶ LUẬT - CHÍNH QUY - TINH NHUỆ - HIỆN ĐẠI
+                </div>
+              </div>
             </div>
           </div>
 
@@ -359,16 +370,16 @@ export default function App() {
             {isInstallable && !isInstalled && (
               <button
                 onClick={install}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#DDD0B1] hover:bg-[#EDE2C6] text-[#3A1B12] text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-[#F5D67B]/45 text-[#FFF8E7] text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-[#7C1D1B]" />
+                <Download className="w-3.5 h-3.5 text-[#F5D67B]" />
                 Cài Desktop App
               </button>
             )}
             {canEdit && activeTab !== 'scoring' && (
               <button
                 onClick={() => setActiveTab('scoring')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#F5D67B] hover:bg-[#ECC65E] text-[#4A1210] text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
               >
                 <ClipboardEdit className="w-3.5 h-3.5" />
                 Nhập điểm nhanh

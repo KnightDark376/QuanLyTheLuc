@@ -40,6 +40,7 @@ export interface Soldier {
   rank: string;
   position: string;
   birthYear: number;
+  birthDate: string;
   gender: Gender;
   companyId: string;
   platoonId: string | null;
@@ -57,7 +58,9 @@ export interface Exercise {
   id: string;
   code: string;
   name: string;
+  category: string;
   unit: MeasurementUnit;
+  unitLabel: string;
   direction: ScoreDirection;
   isMandatory: boolean;
   isCustom: boolean;
@@ -65,8 +68,18 @@ export interface Exercise {
   sortOrder: number;
 }
 
+export interface StandardSet {
+  id: string;
+  name: string;
+  description: string;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
 export interface FitnessStandard {
   id: string;
+  standardSetId: string;
   exerciseId: string;
   gender: Gender;
   ageGroup: AgeGroup;
@@ -83,6 +96,7 @@ export interface TestSession {
   location: string;
   status: SessionStatus;
   unitScope: string; // 'all' or companyId
+  standardSetId: string;
   notes: string;
   createdBy: string;
   createdAt: string;
@@ -143,6 +157,7 @@ export interface BootstrapSnapshot {
   units: Unit[];
   soldiers: Soldier[];
   exercises: Exercise[];
+  standardSets: StandardSet[];
   standards: FitnessStandard[];
   sessions: TestSession[];
   results: TestResult[];

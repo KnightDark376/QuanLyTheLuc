@@ -1,31 +1,38 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Check,
   Copy,
   Database,
   Download,
+  FileText,
   Laptop,
+  Package,
+  Pencil,
   Plus,
   ShieldCheck,
   Trash2,
   Upload,
   Wifi,
+  X,
 } from 'lucide-react';
 import {api} from '../lib/api.ts';
 import {usePWAInstall} from '../lib/usePWAInstall.ts';
 import {
-  AGE_GROUP_LABELS,
   ROLE_LABELS,
-  formatMeasurementValue,
+  findStandard,
+  formatStandardThreshold,
+  getExerciseUnitLabel,
+  parseMeasurementInput,
 } from '../shared/scoring.ts';
 import type {
-  AgeGroup,
   AuthUser,
   BootstrapSnapshot,
   ConnectedClientInfo,
-  Gender,
+  Exercise,
   LanNetworkInfo,
   MeasurementUnit,
+  StandardSet,
+  Unit,
   UserRole,
 } from '../shared/types.ts';
 
@@ -56,22 +63,133 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   const [subTab, setSubTab] = useState<SubTab>('lan');
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [releaseFiles, setReleaseFiles] = useState<
+    Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'; sizeBytes: number; sha256: string}>
+  >([]);
+  const [downloadingFile, setDownloadingFile] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
-  // Standards state
-  const [stdGender, setStdGender] = useState<Gender>('nam');
-  const [selectedExId, setSelectedExId] = useState<string>(data.exercises[0]?.id || 'ex_100m');
+  useEffect(() => {
+    api
+      .releaseFiles()
+      .then((res) => setReleaseFiles(res.files || []))
+      .catch(() => setReleaseFiles([]));
+  }, []);
+
+  const handleDownloadRelease = async (file: {
+    name: string;
+    sizeBytes: number;
+    sha256: string;
+  }) => {
+    setDownloadingFile(file.name);
+    setDownloadProgress(0);
+    try {
+      const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB chunks to bypass 32 MiB proxy limits
+      const total = file.sizeBytes;
+      const assembled = new Uint8Array(total);
+      let offset = 0;
+
+      while (offset < total) {
+        const end = Math.min(total - 1, offset + CHUNK_SIZE - 1);
+        let chunkBuf: ArrayBuffer | null = null;
+        let lastErr: unknown = null;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            chunkBuf = await api.downloadReleaseChunk(file.name, offset, end);
+            break;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!chunkBuf) {
+          throw lastErr instanceof Error ? lastErr : new Error('Mất kết nối khi tải phân đoạn tệp.');
+        }
+
+        const expectedLen = end - offset + 1;
+        if (chunkBuf.byteLength !== expectedLen) {
+          throw new Error(`Tệp tải về bị thiếu dữ liệu (${chunkBuf.byteLength}/${expectedLen} bytes).`);
+        }
+
+        assembled.set(new Uint8Array(chunkBuf), offset);
+        offset += expectedLen;
+        setDownloadProgress(Math.round((offset / total) * 100));
+      }
+
+      // Verify SHA-256 integrity in browser before saving to disk
+      if (file.sha256 && window.crypto?.subtle) {
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', assembled);
+        const actualSha = Array.from(new Uint8Array(hashBuf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        if (actualSha !== file.sha256) {
+          throw new Error('Kiểm tra toàn vẹn SHA-256 không khớp. Vui lòng thử tải lại.');
+        }
+      }
+
+      const blob = new Blob([assembled], {type: 'application/octet-stream'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      onToast(`Đã tải xuống trọn vẹn và xác thực toàn vẹn tệp ${file.name}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Không thể tải tệp phát hành');
+    } finally {
+      setDownloadingFile(null);
+      setDownloadProgress(0);
+    }
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  };
+
+  // Standards & Standard Sets state
+  const standardSets = useMemo(() => data.standardSets || [], [data.standardSets]);
+  const [selectedStandardSetId, setSelectedStandardSetId] = useState<string>(
+    () => standardSets.find((s) => s.isDefault)?.id || standardSets[0]?.id || ''
+  );
+
+  useEffect(() => {
+    if (standardSets.length > 0 && !standardSets.some((s) => s.id === selectedStandardSetId)) {
+      setSelectedStandardSetId(standardSets.find((s) => s.isDefault)?.id || standardSets[0].id);
+    }
+  }, [standardSets, selectedStandardSetId]);
+
+  const activeStandardSet = useMemo(
+    () => standardSets.find((s) => s.id === selectedStandardSetId) || standardSets[0] || null,
+    [standardSets, selectedStandardSetId]
+  );
+
+  const [setFormMode, setSetFormMode] = useState<'closed' | 'create' | 'edit'>('closed');
+  const [editingSetId, setEditingSetId] = useState<string | null>(null);
+  const [setForm, setSetForm] = useState({
+    name: '',
+    description: '',
+    cloneFromSetId: '',
+    isDefault: false,
+  });
+
   const [newEx, setNewEx] = useState({
     name: '',
     code: '',
+    category: 'Sức mạnh',
     unit: 'lan' as MeasurementUnit,
     isMandatory: false,
     description: '',
-    gioiThreshold: '35',
-    khaThreshold: '28',
-    datThreshold: '20',
+    gioiThreshold: '25',
+    khaThreshold: '20',
+    datThreshold: '15',
   });
 
   // Units state
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [newUnit, setNewUnit] = useState({
     name: '',
     code: '',
@@ -110,25 +228,94 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
     }
   };
 
+  const handleOpenCreateSet = () => {
+    setSetFormMode('create');
+    setEditingSetId(null);
+    setSetForm({
+      name: '',
+      description: '',
+      cloneFromSetId: activeStandardSet?.id || standardSets[0]?.id || '',
+      isDefault: false,
+    });
+  };
+
+  const handleOpenEditSet = (setItem: StandardSet) => {
+    setSetFormMode('edit');
+    setEditingSetId(setItem.id);
+    setSetForm({
+      name: setItem.name,
+      description: setItem.description,
+      cloneFromSetId: '',
+      isDefault: setItem.isDefault,
+    });
+  };
+
+  const handleSaveStandardSet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = setForm.name.trim();
+    if (cleanName.length < 2) {
+      onToast('Vui lòng nhập tên bộ tiêu chuẩn (tối thiểu 2 ký tự).');
+      return;
+    }
+    try {
+      if (setFormMode === 'edit' && editingSetId) {
+        await api.updateStandardSet(editingSetId, {
+          name: cleanName,
+          description: setForm.description.trim(),
+          isDefault: setForm.isDefault,
+        });
+        setSetFormMode('closed');
+        setEditingSetId(null);
+        await onMutated();
+        onToast(`Đã cập nhật bộ tiêu chuẩn "${cleanName}"`);
+      } else {
+        const res = await api.createStandardSet({
+          name: cleanName,
+          description: setForm.description.trim(),
+          cloneFromSetId: setForm.cloneFromSetId || undefined,
+          isDefault: setForm.isDefault,
+        });
+        setSetFormMode('closed');
+        setSelectedStandardSetId(res.id);
+        await onMutated();
+        onToast(`Đã tạo bộ tiêu chuẩn "${cleanName}"`);
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Không thể lưu bộ tiêu chuẩn');
+    }
+  };
+
+  const handleDeleteStandardSet = async (setItem: StandardSet) => {
+    try {
+      await api.deleteStandardSet(setItem.id);
+      if (editingSetId === setItem.id) {
+        setSetFormMode('closed');
+        setEditingSetId(null);
+      }
+      await onMutated();
+      onToast(`Đã xóa bộ tiêu chuẩn "${setItem.name}"`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Không thể xóa bộ tiêu chuẩn');
+    }
+  };
+
   const handleSaveStandard = async (
     exerciseId: string,
-    gender: Gender,
-    ageGroup: AgeGroup,
     gioi: number,
     kha: number,
     dat: number
   ) => {
+    if (!activeStandardSet) return;
     try {
       await api.updateStandard({
+        standardSetId: activeStandardSet.id,
         exerciseId,
-        gender,
-        ageGroup,
         gioiThreshold: gioi,
         khaThreshold: kha,
         datThreshold: dat,
       });
       await onMutated();
-      onToast('Đã lưu ngưỡng điểm và tự động tính lại xếp loại toàn đơn vị');
+      onToast(`Đã lưu ngưỡng điểm cho "${activeStandardSet.name}"`);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Lưu tiêu chuẩn thất bại');
     }
@@ -136,22 +323,30 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
   const handleAddExercise = async (e: React.FormEvent) => {
     e.preventDefault();
+    const gioi = parseMeasurementInput(newEx.gioiThreshold, newEx.unit);
+    const kha = parseMeasurementInput(newEx.khaThreshold, newEx.unit);
+    const dat = parseMeasurementInput(newEx.datThreshold, newEx.unit);
+    if (gioi === null || kha === null || dat === null) {
+      onToast('Ngưỡng Giỏi / Khá / Đạt chưa đúng định dạng đơn vị đo.');
+      return;
+    }
     try {
       await api.createExercise({
         ...newEx,
-        gioiThreshold: Number(newEx.gioiThreshold),
-        khaThreshold: Number(newEx.khaThreshold),
-        datThreshold: Number(newEx.datThreshold),
+        gioiThreshold: gioi,
+        khaThreshold: kha,
+        datThreshold: dat,
       });
       setNewEx({
         name: '',
         code: '',
+        category: 'Sức mạnh',
         unit: 'lan',
         isMandatory: false,
         description: '',
-        gioiThreshold: '35',
-        khaThreshold: '28',
-        datThreshold: '20',
+        gioiThreshold: '25',
+        khaThreshold: '20',
+        datThreshold: '15',
       });
       await onMutated();
       onToast('Đã thêm nội dung kiểm tra tùy chỉnh');
@@ -160,27 +355,53 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
     }
   };
 
-  const handleAddUnit = async (e: React.FormEvent) => {
+  const handleStartEditUnit = (u: Unit) => {
+    setEditingUnitId(u.id);
+    setNewUnit({
+      name: u.name,
+      code: u.code,
+      type: u.type,
+      parentId: u.parentId || '',
+      commanderName: u.commanderName || '',
+    });
+  };
+
+  const handleCancelEditUnit = () => {
+    setEditingUnitId(null);
+    setNewUnit({name: '', code: '', type: 'company', parentId: '', commanderName: ''});
+  };
+
+  const handleSaveUnit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.createUnit({
+      const payload = {
         name: newUnit.name,
         code: newUnit.code,
         type: newUnit.type,
         parentId: newUnit.type === 'platoon' ? newUnit.parentId || companies[0]?.id : null,
         commanderName: newUnit.commanderName,
-      });
-      setNewUnit({name: '', code: '', type: 'company', parentId: '', commanderName: ''});
-      await onMutated();
-      onToast('Đã thêm đơn vị mới vào cơ cấu biên chế');
+      };
+      if (editingUnitId) {
+        await api.updateUnit(editingUnitId, payload);
+        setEditingUnitId(null);
+        setNewUnit({name: '', code: '', type: 'company', parentId: '', commanderName: ''});
+        await onMutated();
+        onToast('Đã cập nhật thông tin đơn vị');
+      } else {
+        await api.createUnit(payload);
+        setNewUnit({name: '', code: '', type: 'company', parentId: '', commanderName: ''});
+        await onMutated();
+        onToast('Đã thêm đơn vị mới vào cơ cấu biên chế');
+      }
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Không thể thêm đơn vị');
+      onToast(err instanceof Error ? err.message : 'Không thể lưu thông tin đơn vị');
     }
   };
 
   const handleDeleteUnit = async (id: string) => {
     try {
       await api.deleteUnit(id);
+      if (editingUnitId === id) handleCancelEditUnit();
       await onMutated();
       onToast('Đã xóa đơn vị');
     } catch (err) {
@@ -276,17 +497,16 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
     }
   };
 
-  const selectedExercise = data.exercises.find((e) => e.id === selectedExId) || data.exercises[0];
   const clientsToShow = activeClients.length > 0 ? activeClients : lanInfo?.activeClients || [];
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-xl font-bold text-[#3A1B12]">
-          Kết nối LAN, Thang chuẩn QĐNDVN & Quản trị
+          Cài đặt & Sao lưu
         </h2>
         <p className="text-xs text-[#6B4E3D] mt-0.5">
-          Chia sẻ dữ liệu nội bộ qua Wi-Fi/LAN, cấu hình thang điểm theo độ tuổi, phân quyền tài khoản và sao lưu
+          Kết nối mạng LAN/Wi-Fi, các bộ tiêu chuẩn kiểm tra, cơ cấu đơn vị, phân quyền tài khoản và sao lưu dữ liệu
         </p>
       </div>
 
@@ -294,7 +514,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E9DEC0] rounded-lg w-fit">
         {[
           {id: 'lan', label: 'Mạng LAN & Desktop App'},
-          {id: 'standards', label: 'Tiêu chuẩn QĐNDVN'},
+          {id: 'standards', label: 'Tiêu chuẩn'},
           ...(isCommander
             ? [
                 {id: 'units', label: 'Cơ cấu Đơn vị'},
@@ -445,58 +665,287 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               )}
             </div>
           </div>
+
+          {releaseFiles.length > 0 && (
+            <div className="lg:col-span-12 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#EDE4CE]">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#3A1B12] flex items-center gap-2">
+                    <Package className="w-4 h-4 text-[#7C1D1B]" />
+                    Tải bộ cài đặt Desktop Windows (.exe) & Tài liệu PDF
+                  </h3>
+                  <p className="text-xs text-[#6B4E3D] mt-0.5">
+                    Tải trực tiếp tệp chạy độc lập về máy tính Windows (không cần cài Node.js hay công cụ phụ trợ) cùng tài liệu hướng dẫn.
+                  </p>
+                </div>
+                <span className="text-xs font-mono text-[#6B4E3D]">release/ · v1.0.0</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {releaseFiles
+                  .filter((f) => f.category === 'exe' || f.category === 'pdf' || f.name === 'HUONG_DAN_NHANH.txt')
+                  .map((file) => {
+                    const isExe = file.category === 'exe';
+                    return (
+                      <div
+                        key={file.name}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-lg border ${
+                          isExe
+                            ? 'bg-[#FBF6E8] border-[#C9B37E]'
+                            : 'bg-[#FFFDF8] border-[#EDE4CE]'
+                        }`}
+                      >
+                        <div className="min-w-0 flex items-start gap-2.5">
+                          {isExe ? (
+                            <Laptop className="w-5 h-5 text-[#7C1D1B] shrink-0 mt-0.5" />
+                          ) : (
+                            <FileText className="w-4 h-4 text-[#8C6D3F] shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#3A1B12] truncate">{file.name}</p>
+                            <p className="text-xs text-[#6B4E3D] mt-0.5">
+                              {file.label} · <span className="font-mono tabular-nums">{formatFileSize(file.sizeBytes)}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleDownloadRelease(file)}
+                          disabled={downloadingFile !== null}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+                            isExe
+                              ? 'bg-[#7C1D1B] hover:bg-[#5E1312] text-white'
+                              : 'bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] text-[#3A1B12]'
+                          }`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          {downloadingFile === file.name
+                            ? `Đang tải ${downloadProgress}%`
+                            : 'Tải về'}
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* TAB 2: QĐNDVN STANDARDS */}
+      {/* TAB 2: STANDARDS (MULTIPLE CUSTOM STANDARD SETS) */}
       {subTab === 'standards' && (
         <div className="space-y-6">
+          {/* Standard Sets Selector & Management */}
           <div className="bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-bold text-[#3A1B12]">
-                  Bảng thang điểm chuẩn QĐNDVN theo nhóm tuổi
+                  Danh sách Bộ tiêu chuẩn ({standardSets.length})
                 </h3>
-                <p className="text-xs text-[#6B4E3D]">
-                  {isCommander
-                    ? 'Chỉ huy có thể điều chỉnh ngưỡng điểm trực tiếp; toàn bộ xếp loại sẽ được tính lại tự động.'
-                    : 'Chế độ xem chuẩn đánh giá hiện hành của đơn vị.'}
+                <p className="text-xs text-[#6B4E3D] mt-0.5">
+                  Chỉ huy có thể tự đặt tên, thêm mới, chỉnh sửa hoặc xóa các bộ tiêu chuẩn theo từng đối tượng (Học viên sĩ quan, Chiến sĩ nghĩa vụ, Sĩ quan & QNCN theo độ tuổi...).
                 </p>
               </div>
-
-              <div className="flex items-center gap-2">
-                <select
-                  value={selectedExercise?.id || ''}
-                  onChange={(e) => setSelectedExId(e.target.value)}
-                  className="px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
+              {isCommander && (
+                <button
+                  type="button"
+                  onClick={handleOpenCreateSet}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-xs font-medium rounded transition-colors shrink-0 cursor-pointer"
                 >
-                  {data.exercises.map((ex) => (
-                    <option key={ex.id} value={ex.id}>
-                      {ex.name} {ex.isMandatory ? '(Bắt buộc)' : '(Bổ trợ)'}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={stdGender}
-                  onChange={(e) => setStdGender(e.target.value as Gender)}
-                  className="px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
-                >
-                  <option value="nam">Nam quân nhân</option>
-                  <option value="nu">Nữ quân nhân</option>
-                </select>
-              </div>
+                  <Plus className="w-3.5 h-3.5" />
+                  Thêm bộ tiêu chuẩn
+                </button>
+              )}
             </div>
 
-            {selectedExercise && (
-              <StandardEditorTable
-                exercise={selectedExercise}
-                gender={stdGender}
+            {isCommander && setFormMode !== 'closed' && (
+              <form
+                onSubmit={handleSaveStandardSet}
+                className="p-4 bg-[#FBF6E8] border border-[#C9B37E] rounded-lg space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-semibold text-[#3A1B12]">
+                    {setFormMode === 'edit' ? 'Chỉnh sửa bộ tiêu chuẩn' : 'Tạo bộ tiêu chuẩn mới'}
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSetFormMode('closed');
+                      setEditingSetId(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Đóng
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#3A1B12] mb-1">
+                      Tên bộ tiêu chuẩn
+                    </label>
+                    <input
+                      type="text"
+                      value={setForm.name}
+                      onChange={(e) => setSetForm({...setForm, name: e.target.value})}
+                      placeholder="VD: Tiêu chuẩn cho Học viên năm 1, Chiến sĩ nghĩa vụ..."
+                      className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#3A1B12] mb-1">
+                      Mô tả / Đối tượng áp dụng (tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      value={setForm.description}
+                      onChange={(e) => setSetForm({...setForm, description: e.target.value})}
+                      placeholder="VD: Áp dụng cho quân nhân dưới 36 tuổi"
+                      className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-4">
+                    {setFormMode === 'create' && standardSets.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-medium text-[#3A1B12] whitespace-nowrap">
+                          Sao chép mức điểm từ:
+                        </label>
+                        <select
+                          value={setForm.cloneFromSetId}
+                          onChange={(e) => setSetForm({...setForm, cloneFromSetId: e.target.value})}
+                          className="px-2.5 py-1 text-xs bg-white border border-[#DDD0B1] rounded"
+                        >
+                          {standardSets.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <label className="inline-flex items-center gap-2 text-xs text-[#3A1B12] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={setForm.isDefault}
+                        onChange={(e) => setSetForm({...setForm, isDefault: e.target.checked})}
+                        className="accent-[#7C1D1B]"
+                      />
+                      Đặt làm bộ tiêu chuẩn mặc định
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSetFormMode('closed');
+                        setEditingSetId(null);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-[#6B4E3D] bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] rounded cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 text-xs font-medium bg-[#7C1D1B] hover:bg-[#5E1312] text-white rounded cursor-pointer"
+                    >
+                      {setFormMode === 'edit' ? 'Lưu thay đổi' : 'Tạo bộ tiêu chuẩn'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {standardSets.map((setItem) => {
+                const isSelected = activeStandardSet?.id === setItem.id;
+                return (
+                  <div
+                    key={setItem.id}
+                    onClick={() => setSelectedStandardSetId(setItem.id)}
+                    className={`p-3.5 rounded-lg border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-[#FBF6E8] border-[#7C1D1B] ring-1 ring-[#7C1D1B]/20'
+                        : 'bg-[#FFFDF8] border-[#DDD0B1] hover:border-[#B9A47A]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-[#3A1B12] leading-snug">
+                          {setItem.name}
+                        </span>
+                        {setItem.isDefault && (
+                          <span className="text-[11px] font-semibold text-[#7C1D1B] border border-[#7C1D1B]/30 bg-[#7C1D1B]/8 px-1.5 py-0.5 rounded">
+                            Mặc định
+                          </span>
+                        )}
+                      </div>
+                      {setItem.description && (
+                        <p className="text-xs text-[#6B4E3D] mt-1 line-clamp-2">{setItem.description}</p>
+                      )}
+                    </div>
+
+                    {isCommander && (
+                      <div
+                        className="flex items-center gap-1 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditSet(setItem)}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#3A1B12] bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] rounded transition-colors cursor-pointer"
+                          title="Đổi tên / Chỉnh sửa bộ tiêu chuẩn"
+                        >
+                          <Pencil className="w-3 h-3 text-[#7C1D1B]" />
+                          Sửa
+                        </button>
+                        {standardSets.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteStandardSet(setItem)}
+                            className="p-1 text-[#6B4E3D] hover:text-[#B91C1C] cursor-pointer"
+                            title="Xóa bộ tiêu chuẩn"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Threshold Table for the Active Standard Set */}
+          {activeStandardSet && (
+            <div className="bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#3A1B12]">
+                    Bảng thang điểm: {activeStandardSet.name}
+                  </h3>
+                  <p className="text-xs text-[#6B4E3D] mt-0.5">
+                    {isCommander
+                      ? 'Bấm nút Sửa ở từng nội dung kiểm tra để điều chỉnh ngưỡng Giỏi / Khá / Đạt riêng cho bộ tiêu chuẩn này.'
+                      : 'Bảng tiêu chuẩn đánh giá và xếp loại thể lực cho bộ tiêu chuẩn đang chọn.'}
+                  </p>
+                </div>
+              </div>
+
+              <UnifiedStandardTable
+                standardSetId={activeStandardSet.id}
+                exercises={data.exercises}
                 standards={data.standards}
                 editable={isCommander}
                 onSave={handleSaveStandard}
               />
-            )}
-          </div>
+            </div>
+          )}
 
           {isCommander && (
             <div className="bg-white border border-[#DDD0B1] rounded-lg p-6">
@@ -504,12 +953,12 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 Thêm nội dung kiểm tra đặc thù của đơn vị
               </h3>
               <p className="text-xs text-[#6B4E3D] mb-4">
-                Ví dụ: Vượt vật cản K91 (giây), Chống đẩy (lần), Ném lựu đạn xa (mét), Bơi vũ trang...
+                Hỗ trợ nhập ngưỡng theo dạng <span className="font-mono">13&quot;3</span> / <span className="font-mono">13.3</span> (giây), <span className="font-mono">12&apos;30</span> / <span className="font-mono">12:30</span> (phút:giây), <span className="font-mono">5,00</span> (mét) hoặc số lần.
               </p>
 
-              <form onSubmit={handleAddExercise} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <form onSubmit={handleAddExercise} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên bài kiểm tra</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tên nội dung kiểm tra</label>
                   <input
                     type="text"
                     value={newEx.name}
@@ -520,56 +969,71 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                   />
                 </div>
                 <div>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Tiêu chuẩn</label>
+                  <select
+                    value={newEx.category}
+                    onChange={(e) => setNewEx({...newEx, category: e.target.value})}
+                    className="w-full px-2.5 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
+                  >
+                    <option value="Sức nhanh">1. Sức nhanh</option>
+                    <option value="Sức mạnh">2. Sức mạnh</option>
+                    <option value="Sức bền">3. Sức bền</option>
+                    <option value="Bài tập tổng hợp">4. Bài tập tổng hợp</option>
+                    <option value="Bơi">5. Bơi</option>
+                    <option value="Nội dung khác">6. Nội dung khác</option>
+                  </select>
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-[#3A1B12] mb-1">Mã môn</label>
                   <input
                     type="text"
                     value={newEx.code}
                     onChange={(e) => setNewEx({...newEx, code: e.target.value})}
                     placeholder="CHONG_DAY"
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
+                    className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#DDD0B1] rounded"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Đơn vị đo</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">ĐVT</label>
                   <select
                     value={newEx.unit}
                     onChange={(e) => setNewEx({...newEx, unit: e.target.value as MeasurementUnit})}
-                    className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
+                    className="w-full px-2.5 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                   >
-                    <option value="lan">Số lần (cao hơn tốt hơn)</option>
-                    <option value="giay">Giây (thấp hơn tốt hơn)</option>
-                    <option value="phut_giay">Phút:Giây (thấp hơn tốt hơn)</option>
-                    <option value="met">Mét (cao hơn tốt hơn)</option>
-                    <option value="dat_khong_dat">Đạt / Chưa đạt</option>
+                    <option value="lan">Lần</option>
+                    <option value="giay">Giây</option>
+                    <option value="phut_giay">Phút</option>
+                    <option value="met">Mét</option>
+                    <option value="dat_khong_dat">Đạt / K.Đạt</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Ngưỡng Giỏi / Khá / Đạt</label>
+                  <label className="block text-xs font-medium text-[#3A1B12] mb-1">Giỏi / Khá / Đạt</label>
                   <div className="flex gap-1">
                     <input
-                      type="number"
-                      step="0.1"
+                      type="text"
                       value={newEx.gioiThreshold}
                       onChange={(e) => setNewEx({...newEx, gioiThreshold: e.target.value})}
                       className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Giỏi"
+                      placeholder="Giỏi"
                     />
                     <input
-                      type="number"
-                      step="0.1"
+                      type="text"
                       value={newEx.khaThreshold}
                       onChange={(e) => setNewEx({...newEx, khaThreshold: e.target.value})}
                       className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Khá"
+                      placeholder="Khá"
                     />
                     <input
-                      type="number"
-                      step="0.1"
+                      type="text"
                       value={newEx.datThreshold}
                       onChange={(e) => setNewEx({...newEx, datThreshold: e.target.value})}
                       className="w-1/3 px-1.5 py-1.5 text-xs font-mono border border-[#DDD0B1] rounded"
                       title="Đạt"
+                      placeholder="Đạt"
                     />
                   </div>
                 </div>
@@ -592,10 +1056,22 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       {subTab === 'units' && isCommander && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 bg-white border border-[#DDD0B1] rounded-lg p-6">
-            <h3 className="font-display text-base font-bold text-[#3A1B12] mb-4">
-              Thêm Đại đội hoặc Trung đội
-            </h3>
-            <form onSubmit={handleAddUnit} className="space-y-3">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h3 className="font-display text-base font-bold text-[#3A1B12]">
+                {editingUnitId ? 'Chỉnh sửa thông tin đơn vị' : 'Thêm Đại đội hoặc Trung đội'}
+              </h3>
+              {editingUnitId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditUnit}
+                  className="inline-flex items-center gap-1 text-xs text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Hủy
+                </button>
+              )}
+            </div>
+            <form onSubmit={handleSaveUnit} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-[#3A1B12] mb-1">Cấp đơn vị</label>
                 <select
@@ -611,16 +1087,18 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 <div>
                   <label className="block text-xs font-medium text-[#3A1B12] mb-1">Thuộc Đại đội</label>
                   <select
-                    value={newUnit.parentId || companies[0]?.id || ''}
+                    value={newUnit.parentId || companies.find((c) => c.id !== editingUnitId)?.id || ''}
                     onChange={(e) => setNewUnit({...newUnit, parentId: e.target.value})}
                     className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded bg-white"
                     required
                   >
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                    {companies
+                      .filter((c) => c.id !== editingUnitId)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
                   </select>
                 </div>
               )}
@@ -658,12 +1136,23 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                   className="w-full px-3 py-1.5 text-sm border border-[#DDD0B1] rounded"
                 />
               </div>
-              <button
-                type="submit"
-                className="w-full py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
-              >
-                Thêm đơn vị
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-sm font-medium rounded cursor-pointer"
+                >
+                  {editingUnitId ? 'Lưu thay đổi' : 'Thêm đơn vị'}
+                </button>
+                {editingUnitId && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEditUnit}
+                    className="px-4 py-2 bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] text-[#3A1B12] text-sm font-medium rounded cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                )}
+              </div>
             </form>
           </div>
 
@@ -674,31 +1163,51 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               </h3>
             </div>
             <div className="divide-y divide-[#EDE4CE]">
-              {data.units.map((u) => (
-                <div key={u.id} className="px-6 py-3 flex items-center justify-between text-sm">
-                  <div>
-                    <span className="font-mono text-xs text-[#6B4E3D] mr-2">{u.code}</span>
-                    <span className={u.type === 'company' ? 'font-semibold text-[#3A1B12]' : 'text-[#3A1B12]'}>
-                      {u.name}
-                    </span>
-                    {u.parentId && (
-                      <span className="text-xs text-[#6B4E3D] ml-2">
-                        · {unitMap.get(u.parentId)}
-                      </span>
-                    )}
-                    {u.commanderName && (
-                      <div className="text-xs text-[#6B4E3D] mt-0.5">Phụ trách: {u.commanderName}</div>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => handleDeleteUnit(u.id)}
-                    className="p-1.5 text-[#6B4E3D] hover:text-[#B91C1C] cursor-pointer"
-                    title="Xóa đơn vị"
+              {data.units.map((u) => {
+                const isEditing = editingUnitId === u.id;
+                return (
+                  <div
+                    key={u.id}
+                    className={`px-6 py-3 flex items-center justify-between gap-3 text-sm transition-colors ${
+                      isEditing ? 'bg-[#FBF6E8]' : ''
+                    }`}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <span className="font-mono text-xs text-[#6B4E3D] mr-2">{u.code}</span>
+                      <span className={u.type === 'company' ? 'font-semibold text-[#3A1B12]' : 'text-[#3A1B12]'}>
+                        {u.name}
+                      </span>
+                      {u.parentId && (
+                        <span className="text-xs text-[#6B4E3D] ml-2">
+                          · {unitMap.get(u.parentId)}
+                        </span>
+                      )}
+                      {u.commanderName && (
+                        <div className="text-xs text-[#6B4E3D] mt-0.5">Phụ trách: {u.commanderName}</div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditUnit(u)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#3A1B12] bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] rounded transition-colors cursor-pointer"
+                        title="Sửa đơn vị"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#7C1D1B]" />
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUnit(u.id)}
+                        className="p-1.5 text-[#6B4E3D] hover:text-[#B91C1C] cursor-pointer"
+                        title="Xóa đơn vị"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -943,138 +1452,221 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   );
 };
 
-interface StandardEditorTableProps {
-  exercise: BootstrapSnapshot['exercises'][number];
-  gender: Gender;
+const CATEGORY_ORDER = [
+  'Sức nhanh',
+  'Sức mạnh',
+  'Sức bền',
+  'Bài tập tổng hợp',
+  'Bơi',
+  'Nội dung khác',
+];
+
+interface UnifiedStandardTableProps {
+  standardSetId: string;
+  exercises: Exercise[];
   standards: BootstrapSnapshot['standards'];
   editable: boolean;
-  onSave: (
-    exerciseId: string,
-    gender: Gender,
-    ageGroup: AgeGroup,
-    gioi: number,
-    kha: number,
-    dat: number
-  ) => Promise<void>;
+  onSave: (exerciseId: string, gioi: number, kha: number, dat: number) => Promise<void>;
 }
 
-const StandardEditorTable: React.FC<StandardEditorTableProps> = ({
-  exercise,
-  gender,
+const UnifiedStandardTable: React.FC<UnifiedStandardTableProps> = ({
+  standardSetId,
+  exercises,
   standards,
   editable,
   onSave,
 }) => {
-  const ageGroups: AgeGroup[] = ['under_36', '36_40', '41_45', 'over_45'];
-  const [edits, setEdits] = useState<Record<string, {gioi: string; kha: string; dat: string}>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{gioi: string; kha: string; dat: string}>({
+    gioi: '',
+    kha: '',
+    dat: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setEditingId(null);
+  }, [standardSetId]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, Exercise[]>();
+    for (const ex of exercises) {
+      const cat = ex.category || 'Nội dung khác';
+      const arr = map.get(cat) || [];
+      arr.push(ex);
+      map.set(cat, arr);
+    }
+    const orderedKeys = [
+      ...CATEGORY_ORDER.filter((c) => map.has(c)),
+      ...Array.from(map.keys()).filter((c) => !CATEGORY_ORDER.includes(c)),
+    ];
+    return orderedKeys.map((cat, idx) => ({
+      tt: idx + 1,
+      category: cat,
+      items: map.get(cat)!,
+    }));
+  }, [exercises]);
+
+  const startEdit = (ex: Exercise) => {
+    const std = findStandard(standards, ex.id, standardSetId);
+    setEditingId(ex.id);
+    setDraft({
+      gioi: std ? formatStandardThreshold(std.gioiThreshold, ex.unit) : '',
+      kha: std ? formatStandardThreshold(std.khaThreshold, ex.unit) : '',
+      dat: std ? formatStandardThreshold(std.datThreshold, ex.unit) : '',
+    });
+  };
+
+  const handleSaveRow = async (ex: Exercise) => {
+    const gioi = parseMeasurementInput(draft.gioi, ex.unit);
+    const kha = parseMeasurementInput(draft.kha, ex.unit);
+    const dat = parseMeasurementInput(draft.dat, ex.unit);
+    if (gioi === null || kha === null || dat === null) return;
+    setSaving(true);
+    try {
+      await onSave(ex.id, gioi, kha, dat);
+      setEditingId(null);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto border border-[#DDD0B1] rounded-lg">
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
-            <th className="py-2.5 px-4">Nhóm tuổi</th>
-            <th className="py-2.5 px-4 text-right">Ngưỡng Giỏi</th>
-            <th className="py-2.5 px-4 text-right">Ngưỡng Khá</th>
-            <th className="py-2.5 px-4 text-right">Ngưỡng Đạt</th>
-            <th className="py-2.5 px-4">Hiển thị chuẩn</th>
-            {editable && <th className="py-2.5 px-4 text-right">Lưu</th>}
+          <tr className="bg-[#7C1D1B] text-white text-xs font-semibold">
+            <th rowSpan={2} className="py-2.5 px-3 text-center border-r border-white/20 w-12">
+              TT
+            </th>
+            <th rowSpan={2} className="py-2.5 px-4 border-r border-white/20">
+              Nội dung kiểm tra
+            </th>
+            <th rowSpan={2} className="py-2.5 px-3 text-center border-r border-white/20 w-24">
+              ĐVT
+            </th>
+            <th colSpan={3} className="py-2 px-3 text-center border-b border-white/20">
+              Thành tích và xếp loại
+            </th>
+            {editable && (
+              <th rowSpan={2} className="py-2.5 px-3 text-center border-l border-white/20 w-28">
+                Thao tác
+              </th>
+            )}
+          </tr>
+          <tr className="bg-[#661614] text-[#F5D67B] text-xs font-semibold">
+            <th className="py-2 px-3 text-center border-r border-white/15 w-28">Giỏi</th>
+            <th className="py-2 px-3 text-center border-r border-white/15 w-28">Khá</th>
+            <th className="py-2 px-3 text-center w-28">Đạt</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#EDE4CE] text-sm">
-          {ageGroups.map((ag) => {
-            const std = standards.find(
-              (s) => s.exerciseId === exercise.id && s.gender === gender && s.ageGroup === ag
-            );
-            const key = `${exercise.id}::${gender}::${ag}`;
-            const cur = edits[key] || {
-              gioi: String(std?.gioiThreshold ?? 0),
-              kha: String(std?.khaThreshold ?? 0),
-              dat: String(std?.datThreshold ?? 0),
-            };
-            const isDirty = Boolean(edits[key]);
-
-            return (
-              <tr key={ag}>
-                <td className="py-2.5 px-4 text-xs font-medium text-[#3A1B12]">
-                  {AGE_GROUP_LABELS[ag]}
+        <tbody className="text-sm divide-y divide-[#DDD0B1]">
+          {grouped.map((group) => (
+            <React.Fragment key={group.category}>
+              <tr className="bg-[#F4ECD8]">
+                <td className="py-2 px-3 text-center font-bold text-[#7C1D1B] border-r border-[#DDD0B1] font-mono">
+                  {group.tt}
                 </td>
-                <td className="py-2.5 px-4 text-right">
-                  <input
-                    type="number"
-                    step="0.1"
-                    disabled={!editable || exercise.unit === 'dat_khong_dat'}
-                    value={cur.gioi}
-                    onChange={(e) =>
-                      setEdits({...edits, [key]: {...cur, gioi: e.target.value}})
-                    }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
-                  />
+                <td
+                  colSpan={editable ? 6 : 5}
+                  className="py-2 px-4 font-bold text-[#3A1B12]"
+                >
+                  {group.category}
                 </td>
-                <td className="py-2.5 px-4 text-right">
-                  <input
-                    type="number"
-                    step="0.1"
-                    disabled={!editable || exercise.unit === 'dat_khong_dat'}
-                    value={cur.kha}
-                    onChange={(e) =>
-                      setEdits({...edits, [key]: {...cur, kha: e.target.value}})
-                    }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
-                  />
-                </td>
-                <td className="py-2.5 px-4 text-right">
-                  <input
-                    type="number"
-                    step="0.1"
-                    disabled={!editable || exercise.unit === 'dat_khong_dat'}
-                    value={cur.dat}
-                    onChange={(e) =>
-                      setEdits({...edits, [key]: {...cur, dat: e.target.value}})
-                    }
-                    className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-[#DDD0B1] rounded disabled:bg-[#F4ECD8]"
-                  />
-                </td>
-                <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[#6B4E3D]">
-                  {exercise.unit === 'dat_khong_dat'
-                    ? 'Hoàn thành cự ly = Đạt'
-                    : `G: ${formatMeasurementValue(Number(cur.gioi), exercise.unit)} · K: ${formatMeasurementValue(Number(cur.kha), exercise.unit)} · Đ: ${formatMeasurementValue(Number(cur.dat), exercise.unit)}`}
-                </td>
-                {editable && (
-                  <td className="py-2.5 px-4 text-right">
-                    <button
-                      disabled={!isDirty || exercise.unit === 'dat_khong_dat'}
-                      onClick={async () => {
-                        await onSave(
-                          exercise.id,
-                          gender,
-                          ag,
-                          Number(cur.gioi),
-                          Number(cur.kha),
-                          Number(cur.dat)
-                        );
-                        setEdits((prev) => {
-                          const copy = {...prev};
-                          delete copy[key];
-                          return copy;
-                        });
-                      }}
-                      className="px-3 py-1 text-xs font-medium bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-35 text-white rounded cursor-pointer"
-                    >
-                      Lưu
-                    </button>
-                  </td>
-                )}
               </tr>
-            );
-          })}
+              {group.items.map((ex) => {
+                const std = findStandard(standards, ex.id, standardSetId);
+                const isEditing = editingId === ex.id;
+                return (
+                  <tr key={ex.id} className={isEditing ? 'bg-[#FBF6E8]' : 'bg-white hover:bg-[#FFFDF8]'}>
+                    <td className="py-2 px-3 border-r border-[#EDE4CE]" />
+                    <td className="py-2 px-4 text-[#3A1B12] border-r border-[#EDE4CE]">
+                      {ex.name}
+                    </td>
+                    <td className="py-2 px-3 text-center text-[#6B4E3D] border-r border-[#EDE4CE]">
+                      {getExerciseUnitLabel(ex)}
+                    </td>
+                    {isEditing ? (
+                      <>
+                        <td className="py-1.5 px-2 text-center border-r border-[#EDE4CE]">
+                          <input
+                            type="text"
+                            value={draft.gioi}
+                            onChange={(e) => setDraft({...draft, gioi: e.target.value})}
+                            className="w-20 px-2 py-1 text-center text-xs font-mono tabular-nums bg-white border border-[#C9B37E] rounded focus:outline-none focus:border-[#7C1D1B]"
+                          />
+                        </td>
+                        <td className="py-1.5 px-2 text-center border-r border-[#EDE4CE]">
+                          <input
+                            type="text"
+                            value={draft.kha}
+                            onChange={(e) => setDraft({...draft, kha: e.target.value})}
+                            className="w-20 px-2 py-1 text-center text-xs font-mono tabular-nums bg-white border border-[#C9B37E] rounded focus:outline-none focus:border-[#7C1D1B]"
+                          />
+                        </td>
+                        <td className="py-1.5 px-2 text-center">
+                          <input
+                            type="text"
+                            value={draft.dat}
+                            onChange={(e) => setDraft({...draft, dat: e.target.value})}
+                            className="w-20 px-2 py-1 text-center text-xs font-mono tabular-nums bg-white border border-[#C9B37E] rounded focus:outline-none focus:border-[#7C1D1B]"
+                          />
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="py-2 px-3 text-center font-mono tabular-nums font-medium text-[#1F6B3B] border-r border-[#EDE4CE]">
+                          {std ? formatStandardThreshold(std.gioiThreshold, ex.unit) : '—'}
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono tabular-nums font-medium text-[#1D5B8C] border-r border-[#EDE4CE]">
+                          {std ? formatStandardThreshold(std.khaThreshold, ex.unit) : '—'}
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono tabular-nums font-medium text-[#9A6700]">
+                          {std ? formatStandardThreshold(std.datThreshold, ex.unit) : '—'}
+                        </td>
+                      </>
+                    )}
+                    {editable && (
+                      <td className="py-1.5 px-2 text-center border-l border-[#EDE4CE]">
+                        {ex.unit === 'dat_khong_dat' ? (
+                          <span className="text-xs text-[#6B4E3D]">Cố định</span>
+                        ) : isEditing ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleSaveRow(ex)}
+                              className="px-2 py-1 text-xs font-medium bg-[#7C1D1B] hover:bg-[#5E1312] text-white rounded cursor-pointer disabled:opacity-50"
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="px-1.5 py-1 text-xs text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(ex)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#3A1B12] bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] rounded transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3 text-[#7C1D1B]" />
+                            Sửa
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </tbody>
       </table>
-      {exercise.unit === 'phut_giay' && (
-        <p className="mt-2 text-xs text-[#6B4E3D]">
-          Lưu ý: Môn tính bằng phút:giây lưu ngưỡng theo tổng số giây (ví dụ <span className="font-mono">765</span> giây = <span className="font-mono">12:45</span>).
-        </p>
-      )}
     </div>
   );
 };

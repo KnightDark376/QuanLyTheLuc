@@ -60,6 +60,8 @@ export const api = {
 
   createUnit: (payload: {name: string; code: string; type: 'company' | 'platoon'; parentId?: string | null; commanderName: string}) =>
     request<{id: string}>('/api/units', {method: 'POST', body: JSON.stringify(payload)}),
+  updateUnit: (id: string, payload: {name: string; code: string; type: 'company' | 'platoon'; parentId?: string | null; commanderName: string}) =>
+    request<{ok: boolean}>(`/api/units/${id}`, {method: 'PUT', body: JSON.stringify(payload)}),
   deleteUnit: (id: string) => request<{ok: boolean}>(`/api/units/${id}`, {method: 'DELETE'}),
 
   createSoldier: (payload: Record<string, unknown>) =>
@@ -86,6 +88,18 @@ export const api = {
     request<{id: string}>('/api/exercises', {method: 'POST', body: JSON.stringify(payload)}),
   updateExercise: (id: string, payload: Record<string, unknown>) =>
     request<{ok: boolean}>(`/api/exercises/${id}`, {method: 'PUT', body: JSON.stringify(payload)}),
+  createStandardSet: (payload: {
+    name: string;
+    description?: string;
+    cloneFromSetId?: string;
+    isDefault?: boolean;
+  }) => request<{id: string}>('/api/standard-sets', {method: 'POST', body: JSON.stringify(payload)}),
+  updateStandardSet: (
+    id: string,
+    payload: {name: string; description?: string; isDefault?: boolean}
+  ) => request<{ok: boolean}>(`/api/standard-sets/${id}`, {method: 'PUT', body: JSON.stringify(payload)}),
+  deleteStandardSet: (id: string) =>
+    request<{ok: boolean}>(`/api/standard-sets/${id}`, {method: 'DELETE'}),
   updateStandard: (payload: Record<string, unknown>) =>
     request<{ok: boolean}>('/api/standards', {method: 'PUT', body: JSON.stringify(payload)}),
 
@@ -105,4 +119,32 @@ export const api = {
   },
   restoreBackup: (payload: Record<string, unknown>) =>
     request<{ok: boolean}>('/api/backup/restore', {method: 'POST', body: JSON.stringify(payload)}),
+
+  releaseFiles: () =>
+    request<{
+      files: Array<{
+        name: string;
+        label: string;
+        category: 'exe' | 'pdf' | 'doc';
+        sizeBytes: number;
+        sha256: string;
+      }>;
+    }>('/api/release/files'),
+  downloadReleaseChunk: async (filename: string, start: number, end: number): Promise<ArrayBuffer> => {
+    const headers = new Headers();
+    if (memoryToken) headers.set('Authorization', `Bearer ${memoryToken}`);
+    const res = await fetch(
+      `/api/release/chunk/${encodeURIComponent(filename)}?start=${start}&end=${end}`,
+      {headers}
+    );
+    if (!res.ok) {
+      throw new Error(`Không thể tải phân đoạn tệp (${res.status}).`);
+    }
+    return res.arrayBuffer();
+  },
+  createReleaseDownloadUrl: (filename: string) =>
+    request<{token: string; url: string}>('/api/release/download-token', {
+      method: 'POST',
+      body: JSON.stringify({filename}),
+    }),
 };
