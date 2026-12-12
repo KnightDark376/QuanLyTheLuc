@@ -1,0 +1,473 @@
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  BarChart3,
+  Calendar,
+  ClipboardEdit,
+  Download,
+  HeartPulse,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  Shield,
+  Users,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {AdminLanView} from './components/AdminLanView.tsx';
+import {AnalyticsReportsView} from './components/AnalyticsReportsView.tsx';
+import {AuthGate} from './components/AuthGate.tsx';
+import {DashboardView} from './components/DashboardView.tsx';
+import {HealthView} from './components/HealthView.tsx';
+import {QuickScoreView} from './components/QuickScoreView.tsx';
+import {RosterView} from './components/RosterView.tsx';
+import {ScheduleView} from './components/ScheduleView.tsx';
+import {api, setAuthToken} from './lib/api.ts';
+import {useOnlineStatus, usePWAInstall} from './lib/usePWAInstall.ts';
+import {ROLE_LABELS} from './shared/scoring.ts';
+import type {
+  AuthUser,
+  BootstrapSnapshot,
+  ConnectedClientInfo,
+  LanNetworkInfo,
+  Soldier,
+  SyncEventMessage,
+} from './shared/types.ts';
+
+type NavTab = 'dashboard' | 'roster' | 'scoring' | 'schedule' | 'health' | 'analytics' | 'settings';
+
+const NAV_ITEMS: Array<{id: NavTab; label: string; icon: React.ComponentType<{className?: string}>}> = [
+  {id: 'dashboard', label: 'Tổng quan chỉ huy', icon: LayoutDashboard},
+  {id: 'roster', label: 'Hồ sơ quân nhân', icon: Users},
+  {id: 'scoring', label: 'Nhập điểm nhanh', icon: ClipboardEdit},
+  {id: 'schedule', label: 'Lịch kiểm tra', icon: Calendar},
+  {id: 'health', label: 'Sổ sức khỏe', icon: HeartPulse},
+  {id: 'analytics', label: 'Phân tích & Báo cáo', icon: BarChart3},
+  {id: 'settings', label: 'LAN & Quản trị', icon: Settings},
+];
+
+export default function App() {
+  const isOnline = useOnlineStatus();
+  const {isInstallable, isInstalled, install} = usePWAInstall();
+
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [unitMeta, setUnitMeta] = useState({unitName: '', parentUnitName: ''});
+
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<BootstrapSnapshot | null>(null);
+  const [lanInfo, setLanInfo] = useState<LanNetworkInfo | null>(null);
+  const [activeClients, setActiveClients] = useState<ConnectedClientInfo[]>([]);
+  const [wsConnected, setWsConnected] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3600);
+  }, []);
+
+  const loadAuthStatus = useCallback(async () => {
+    try {
+      const status = await api.authStatus();
+      setNeedsSetup(status.needsSetup);
+      setUnitMeta({unitName: status.unitName, parentUnitName: status.parentUnitName});
+    } catch {
+      // Keep default state if server momentarily restarts
+    } finally {
+      setCheckingAuth(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAuthStatus();
+  }, [loadAuthStatus]);
+
+  const fetchAllData = useCallback(async () => {
+    const [boot, lan] = await Promise.all([api.bootstrap(), api.lanInfo()]);
+    setSnapshot(boot);
+    setLanInfo(lan);
+    setActiveClients(lan.activeClients);
+    setSelectedSoldier((prev) =>
+      prev ? boot.soldiers.find((s) => s.id === prev.id) || null : null
+    );
+  }, []);
+
+  useEffect(() => {
+    if (currentUser && sessionToken) {
+      fetchAllData().catch((err) => {
+        showToast(err instanceof Error ? err.message : 'Không thể tải dữ liệu');
+      });
+    }
+  }, [currentUser, sessionToken, fetchAllData, showToast]);
+
+  // Real-time LAN WebSocket Synchronization
+  useEffect(() => {
+    if (!currentUser || !sessionToken) return;
+
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+      ws.onopen = () => {
+        setWsConnected(true);
+        ws?.send(JSON.stringify({type: 'auth', token: sessionToken}));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data as string) as SyncEventMessage;
+          if (msg.type === 'presence:update' && Array.isArray(msg.activeClients)) {
+            setActiveClients(msg.activeClients);
+          } else if (msg.type === 'sync:refresh') {
+            fetchAllData().catch(() => {});
+            if (msg.summary && msg.actorName && msg.actorName !== currentUser.fullName) {
+              showToast(`Đồng bộ LAN (${msg.actorName}): ${msg.summary}`);
+            }
+          }
+        } catch {
+          // Ignore invalid payloads
+        }
+      };
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!disposed) {
+          reconnectTimer = window.setTimeout(connect, 3000);
+        }
+      };
+
+      ws.onerror = () => {
+        ws?.close();
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [currentUser, sessionToken, fetchAllData, showToast]);
+
+  const handleAuthenticated = (user: AuthUser, token: string) => {
+    setAuthToken(token);
+    setSessionToken(token);
+    setCurrentUser(user);
+    setNeedsSetup(false);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    setAuthToken(null);
+    setSessionToken(null);
+    setCurrentUser(null);
+    setSnapshot(null);
+    setSelectedSoldier(null);
+    setActiveTab('dashboard');
+    loadAuthStatus();
+  };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F4] flex items-center justify-center">
+        <div className="text-sm text-[#556358]">Đang kết nối máy chủ cục bộ...</div>
+      </div>
+    );
+  }
+
+  if (!currentUser || !sessionToken) {
+    return (
+      <AuthGate
+        needsSetup={needsSetup}
+        initialUnitName={unitMeta.unitName}
+        initialParentUnitName={unitMeta.parentUnitName}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const canEdit = currentUser.role === 'commander' || currentUser.role === 'officer';
+  const currentNavLabel = NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Tổng quan';
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F4] flex">
+      {/* Desktop Left Sidebar (256px) */}
+      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-[#DFE4DC] min-h-screen sticky top-0 h-screen">
+        <div className="h-14 px-5 border-b border-[#DFE4DC] flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded bg-[#2D5234] flex items-center justify-center shrink-0">
+            <Shield className="w-4 h-4 text-[#E6C15A]" />
+          </div>
+          <span className="font-display text-base font-bold text-[#172119] tracking-tight whitespace-nowrap">
+            Quân Lực
+          </span>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-[#EBF1EC] text-[#2D5234] font-semibold'
+                    : 'text-[#556358] hover:bg-[#F6F7F4] hover:text-[#172119]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Live LAN Sync Status + Account Footer */}
+        <div className="p-4 border-t border-[#DFE4DC] space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-2 text-[#556358]">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  wsConnected ? 'bg-[#16A34A]' : 'bg-[#D97706]'
+                }`}
+              />
+              {wsConnected ? 'Đồng bộ LAN' : 'Đang kết nối lại'}
+            </span>
+            <span className="font-mono tabular-nums text-[#172119]">
+              {Math.max(1, activeClients.length)} máy
+            </span>
+          </div>
+
+          <div className="pt-2 border-t border-[#EEF1EC] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#172119] truncate">
+                {currentUser.rank} {currentUser.fullName}
+              </p>
+              <p className="text-[11px] text-[#556358] truncate">
+                {ROLE_LABELS[currentUser.role]}
+              </p>
+            </div>
+            <button
+              onClick={handleLogout}
+              title="Đăng xuất"
+              className="p-1.5 text-[#556358] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded transition-colors shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer Navigation */}
+      {mobileNavOpen && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
+          <div className="relative w-64 max-w-[80vw] bg-white h-full flex flex-col border-r border-[#DFE4DC] z-10">
+            <div className="h-14 px-4 border-b border-[#DFE4DC] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded bg-[#2D5234] flex items-center justify-center">
+                  <Shield className="w-4 h-4 text-[#E6C15A]" />
+                </div>
+                <span className="font-display text-base font-bold text-[#172119]">Quân Lực</span>
+              </div>
+              <button onClick={() => setMobileNavOpen(false)} className="p-1.5 text-[#556358]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <nav className="flex-1 p-3 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded ${
+                      active ? 'bg-[#EBF1EC] text-[#2D5234] font-semibold' : 'text-[#556358]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="p-4 border-t border-[#DFE4DC] flex items-center justify-between">
+              <div className="text-xs">
+                <div className="font-semibold text-[#172119]">{currentUser.fullName}</div>
+                <div className="text-[#556358]">{ROLE_LABELS[currentUser.role]}</div>
+              </div>
+              <button onClick={handleLogout} className="text-xs text-[#B91C1C] font-medium">
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Right Main Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar Contract: Breadcrumb on left + at most 1-2 primary actions on right */}
+        <header className="no-print h-14 bg-white border-b border-[#DFE4DC] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setMobileNavOpen(true)}
+              className="lg:hidden p-1.5 text-[#556358] hover:text-[#172119] rounded"
+              aria-label="Mở menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm truncate">
+              <span className="text-[#556358] hidden sm:inline truncate">
+                {snapshot?.settings.unitName || 'Đơn vị'}
+              </span>
+              <span className="text-[#B8C0B6] hidden sm:inline">/</span>
+              <span className="font-semibold text-[#172119] truncate">{currentNavLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {isInstallable && !isInstalled && (
+              <button
+                onClick={install}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#DFE4DC] hover:bg-[#F0F2ED] text-[#172119] text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#2D5234]" />
+                Cài Desktop App
+              </button>
+            )}
+            {canEdit && activeTab !== 'scoring' && (
+              <button
+                onClick={() => setActiveTab('scoring')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2D5234] hover:bg-[#224028] text-white text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ClipboardEdit className="w-3.5 h-3.5" />
+                Nhập điểm nhanh
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Main Viewport */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {!snapshot ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="h-28 bg-white border border-[#DFE4DC] rounded-lg animate-pulse" />
+                ))}
+              </div>
+              <div className="h-72 bg-white border border-[#DFE4DC] rounded-lg animate-pulse" />
+            </div>
+          ) : (
+            <>
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  data={snapshot}
+                  canEdit={canEdit}
+                  onNavigate={(tab) => setActiveTab(tab as NavTab)}
+                  onSelectSoldier={(s) => {
+                    setSelectedSoldier(s);
+                    setActiveTab('roster');
+                  }}
+                />
+              )}
+
+              {activeTab === 'roster' && (
+                <RosterView
+                  data={snapshot}
+                  currentUser={currentUser}
+                  selectedSoldier={selectedSoldier}
+                  onSelectSoldier={setSelectedSoldier}
+                  onMutated={fetchAllData}
+                  onToast={showToast}
+                />
+              )}
+
+              {activeTab === 'scoring' && (
+                <QuickScoreView
+                  data={snapshot}
+                  currentUser={currentUser}
+                  onMutated={fetchAllData}
+                  onToast={showToast}
+                />
+              )}
+
+              {activeTab === 'schedule' && (
+                <ScheduleView
+                  data={snapshot}
+                  currentUser={currentUser}
+                  onMutated={fetchAllData}
+                  onOpenScoring={() => setActiveTab('scoring')}
+                  onToast={showToast}
+                />
+              )}
+
+              {activeTab === 'health' && (
+                <HealthView
+                  data={snapshot}
+                  currentUser={currentUser}
+                  onMutated={fetchAllData}
+                  onToast={showToast}
+                />
+              )}
+
+              {activeTab === 'analytics' && (
+                <AnalyticsReportsView data={snapshot} onToast={showToast} />
+              )}
+
+              {activeTab === 'settings' && (
+                <AdminLanView
+                  data={snapshot}
+                  currentUser={currentUser}
+                  lanInfo={lanInfo}
+                  activeClients={activeClients}
+                  wsConnected={wsConnected}
+                  onMutated={fetchAllData}
+                  onToast={showToast}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Offline Banner */}
+      {!isOnline && (
+        <div className="no-print fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded bg-[#9A6700] px-3.5 py-2 text-xs font-medium text-white shadow-md">
+          <WifiOff className="w-3.5 h-3.5" />
+          Mất kết nối mạng nội bộ — Đang hiển thị giao diện lưu đệm
+        </div>
+      )}
+
+      {/* Real-time Sync & Action Toast */}
+      {toast && (
+        <div className="no-print fixed bottom-4 right-4 z-50 max-w-sm bg-[#172119] text-white text-xs font-medium px-4 py-2.5 rounded shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

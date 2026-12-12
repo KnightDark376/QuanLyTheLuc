@@ -1,0 +1,6 @@
+{
+  "name": "Quân Lực — Quản lý Thể lực Quân nhân",
+  "description": "Phần mềm quản lý huấn luyện và kiểm tra thể lực quân nhân theo chuẩn QĐNDVN, chạy cục bộ miễn phí và đồng bộ dữ liệu thời gian thực qua mạng LAN/Wi-Fi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
