@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -31,6 +32,236 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Dark Mode Theme (Night-Ops Military Obsidian + Crimson & Brass Gold)
+   Excluded from print so printed reports always remain crisp black-on-white.
+   ========================================================================== */
+@media not print {
+  html.dark {
+    color-scheme: dark;
+    --color-canvas: #111318;
+    --color-surface: #1B1F27;
+    --color-surface-subtle: #242934;
+    --color-ink: #F1EDE4;
+    --color-ink-muted: #B2A89B;
+    --color-line: #313744;
+    --color-crimson-soft: rgba(196, 69, 64, 0.18);
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #111318 !important;
+    color: #F1EDE4 !important;
+  }
+
+  /* Main canvas & warm parchment backgrounds */
+  html.dark .bg-\[\#F4ECD8\] {
+    background-color: #111318 !important;
+  }
+
+  html.dark .bg-white:not(.keep-light),
+  html.dark .bg-\[\#FFFDF8\]:not(.keep-light) {
+    background-color: #1B1F27 !important;
+  }
+
+  html.dark .bg-\[\#FBF6E8\],
+  html.dark .bg-\[\#FBF7EC\],
+  html.dark .bg-\[\#F5EEDB\],
+  html.dark .bg-\[\#FFFBF0\] {
+    background-color: #232833 !important;
+  }
+
+  html.dark .bg-\[\#EDE2C6\],
+  html.dark .bg-\[\#E9DEC0\] {
+    background-color: #272D39 !important;
+  }
+
+  /* AuthGate warm background gradient */
+  html.dark .from-\[\#F7F1DF\] {
+    --tw-gradient-from: #0E1015 !important;
+    --tw-gradient-via: #141720 !important;
+    --tw-gradient-to: #1A1E29 !important;
+  }
+
+  /* Soft semantic callout surfaces */
+  html.dark .bg-\[\#FEF2F2\] {
+    background-color: rgba(185, 28, 28, 0.18) !important;
+  }
+
+  html.dark .bg-\[\#F0FDF4\] {
+    background-color: rgba(22, 163, 74, 0.16) !important;
+  }
+
+  html.dark .bg-\[\#7C1D1B\]\/8,
+  html.dark .bg-\[\#F5E5DC\] {
+    background-color: rgba(239, 108, 102, 0.16) !important;
+  }
+
+  /* Interactive hover & focus surface fills */
+  html.dark .hover\:bg-\[\#F4ECD8\]:hover,
+  html.dark .hover\:bg-\[\#FBF6E8\]:hover,
+  html.dark .hover\:bg-\[\#FBF7EC\]:hover,
+  html.dark .hover\:bg-\[\#EDE2C6\]:hover,
+  html.dark .hover\:bg-\[\#EAE0C5\]:hover,
+  html.dark .hover\:bg-\[\#FFFDF8\]:hover,
+  html.dark .hover\:bg-\[\#F5E5DC\]:hover,
+  html.dark .hover\:bg-\[\#E6D9B8\]:hover,
+  html.dark .hover\:bg-white:hover:not(.keep-light) {
+    background-color: #2C3240 !important;
+  }
+
+  html.dark .hover\:bg-\[\#FEE2E2\]:hover {
+    background-color: rgba(239, 68, 68, 0.22) !important;
+  }
+
+  html.dark .focus\:bg-white:focus {
+    background-color: #232833 !important;
+  }
+
+  /* Borders & dividers */
+  html.dark .border-\[\#DDD0B1\],
+  html.dark .border-\[\#C9B37E\],
+  html.dark .border-\[\#D5C5A3\],
+  html.dark .border-\[\#E2D4B4\],
+  html.dark .border-\[\#B9A47A\],
+  html.dark .border-\[\#DFD2B4\]\/80 {
+    border-color: #313744 !important;
+  }
+
+  html.dark .border-\[\#EDE4CE\],
+  html.dark .border-\[\#F0E6CE\],
+  html.dark .border-\[\#E6DAC0\] {
+    border-color: #272C37 !important;
+  }
+
+  html.dark .divide-\[\#EDE4CE\] > :not(:last-child),
+  html.dark .divide-\[\#DDD0B1\] > :not(:last-child) {
+    border-color: #272C37 !important;
+  }
+
+  html.dark .border-\[\#FECACA\] {
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+
+  html.dark .border-\[\#BBF7D0\] {
+    border-color: rgba(74, 222, 128, 0.35) !important;
+  }
+
+  html.dark .focus\:border-\[\#7C1D1B\]:focus {
+    border-color: #F5D67B !important;
+  }
+
+  /* Primary, secondary & muted ink */
+  html.dark .text-\[\#3A1B12\],
+  html.dark .text-\[\#4A2F24\],
+  html.dark .text-\[\#334155\] {
+    color: #F1EDE4 !important;
+  }
+
+  html.dark .hover\:text-\[\#3A1B12\]:hover {
+    color: #FFFFFF !important;
+  }
+
+  html.dark .text-\[\#6B4E3D\],
+  html.dark .text-\[\#7A5E4A\],
+  html.dark .text-\[\#856A56\],
+  html.dark .text-\[\#8C6D3F\] {
+    color: #B2A89B !important;
+  }
+
+  html.dark .text-\[\#869288\],
+  html.dark .text-\[\#B8A689\] {
+    color: #848B98 !important;
+  }
+
+  /* High-contrast crimson & semantic rating colors on dark surfaces */
+  html.dark .text-\[\#7C1D1B\] {
+    color: #F28379 !important;
+  }
+
+  html.dark .text-\[\#1F6B3B\] {
+    color: #4ADE80 !important;
+  }
+
+  html.dark .text-\[\#1D5B8C\] {
+    color: #60A5FA !important;
+  }
+
+  html.dark .text-\[\#9A6700\],
+  html.dark .text-\[\#A87412\] {
+    color: #FBBF24 !important;
+  }
+
+  html.dark .text-\[\#B91C1C\],
+  html.dark .hover\:text-\[\#B91C1C\]:hover {
+    color: #F87171 !important;
+  }
+
+  /* Keep dark text inside gold highlight buttons/pills */
+  html.dark .text-\[\#4A1210\] {
+    color: #4A1210 !important;
+  }
+
+  /* Toast & dark badges */
+  html.dark .bg-\[\#3A1B12\] {
+    background-color: #2A303E !important;
+    border: 1px solid #3D4556;
+  }
+
+  /* Native form inputs, selects & options */
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #14171F;
+    color: #F1EDE4;
+    border-color: #343B4A;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #7D8596;
+  }
+
+  html.dark select option {
+    background-color: #1B1F27;
+    color: #F1EDE4;
+  }
+
+  /* Recharts SVG & tooltip dark adaptation */
+  html.dark .recharts-cartesian-grid line {
+    stroke: #2E3442 !important;
+  }
+
+  html.dark .recharts-cartesian-axis-line,
+  html.dark .recharts-cartesian-axis-tick-line {
+    stroke: #3A4152 !important;
+  }
+
+  html.dark .recharts-cartesian-axis-tick-value,
+  html.dark .recharts-cartesian-axis-tick text {
+    fill: #C2B9AC !important;
+  }
+
+  html.dark .recharts-legend-item-text {
+    color: #D8D1C6 !important;
+  }
+
+  html.dark .recharts-default-tooltip {
+    background-color: #161922 !important;
+    border-color: #3A4254 !important;
+    color: #F1EDE4 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  html.dark .recharts-tooltip-label {
+    color: #F5D67B !important;
+  }
+
+  html.dark .recharts-tooltip-item {
+    color: #E5E0D7 !important;
+  }
 }
 
 /* Official Vietnamese Military Fitness Report Print Styles */

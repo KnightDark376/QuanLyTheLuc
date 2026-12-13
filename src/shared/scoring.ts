@@ -68,7 +68,11 @@ export const GRADE_POINTS: Record<GradeLevel, number> = {
  * - For `lan` / `met`: numeric value
  * - For `dat_khong_dat`: "1", "dat", "đạt", "pass" -> 1; "0", "khong", "không đạt" -> 0
  */
-export function parseMeasurementInput(input: string, unit: MeasurementUnit): number | null {
+export function parseMeasurementInput(
+  input: string,
+  unit: MeasurementUnit,
+  unitLabel?: string
+): number | null {
   const cleaned = input.trim().toLowerCase();
   if (!cleaned) return null;
 
@@ -91,9 +95,12 @@ export function parseMeasurementInput(input: string, unit: MeasurementUnit): num
       }
       return null;
     }
-    const numeric = Number(cleaned.replace(',', '.'));
+    const numeric = Number(cleaned.replace(',', '.').replace(/s$/, ''));
     if (!Number.isNaN(numeric) && numeric > 0) {
-      // If user typed something like 12.5 for 3000m? Better treat >= 60 as seconds, < 60 as minutes only if unambiguous; require mm:ss or seconds >= 60
+      // Exercises whose displayed unit is "Giây" (e.g. Vượt v/c K91: 0'53) treat plain numbers directly as seconds
+      if (unitLabel && unitLabel.trim().toLowerCase() === 'giây') {
+        return Math.round(numeric * 10) / 10;
+      }
       return numeric >= 60 ? Math.round(numeric * 10) / 10 : Math.round(numeric * 60 * 10) / 10;
     }
     return null;
@@ -229,13 +236,12 @@ export function evaluateOverallSoldierGrade(
   sessionResults: TestResult[],
   exercises: Exercise[]
 ): { grade: GradeLevel; avgScore: number; completedCount: number; mandatoryCount: number } {
-  const mandatory = exercises.filter((e) => e.isMandatory);
   const byEx = new Map<string, TestResult>();
   for (const r of sessionResults) {
     byEx.set(r.exerciseId, r);
   }
 
-  const gradedMandatory = mandatory.map((ex) => {
+  const evaluatedAll = exercises.map((ex) => {
     const res = byEx.get(ex.id);
     const isSoldierExempt =
       soldier.healthCategory === 'tam_mien' ||
@@ -247,14 +253,23 @@ export function evaluateOverallSoldierGrade(
     };
   });
 
-  const nonExempt = gradedMandatory.filter((item) => item.grade !== 'mien');
-  if (nonExempt.length === 0) {
-    return { grade: 'mien', avgScore: 0, completedCount: 0, mandatoryCount: mandatory.length };
-  }
+  // Include ALL scored exercises in this session (supports any subset of the standard table)
+  const scored = evaluatedAll.filter(
+    (item) => item.grade !== 'mien' && item.grade !== 'chua_nhap'
+  );
 
-  const scored = nonExempt.filter((item) => item.grade !== 'chua_nhap');
+  const mandatory = evaluatedAll.filter((item) => item.exercise.isMandatory);
+  const nonExemptMandatory = mandatory.filter((item) => item.grade !== 'mien');
+  const referenceTotal = Math.max(scored.length, nonExemptMandatory.length);
+
   if (scored.length === 0) {
-    return { grade: 'chua_nhap', avgScore: 0, completedCount: 0, mandatoryCount: nonExempt.length };
+    const allExempt =
+      soldier.healthCategory === 'tam_mien' ||
+      (mandatory.length > 0 && nonExemptMandatory.length === 0);
+    if (allExempt) {
+      return { grade: 'mien', avgScore: 0, completedCount: 0, mandatoryCount: mandatory.length };
+    }
+    return { grade: 'chua_nhap', avgScore: 0, completedCount: 0, mandatoryCount: referenceTotal };
   }
 
   const hasFail = scored.some((item) => item.grade === 'khong_dat');
@@ -263,7 +278,7 @@ export function evaluateOverallSoldierGrade(
       grade: 'khong_dat',
       avgScore: 0,
       completedCount: scored.length,
-      mandatoryCount: nonExempt.length,
+      mandatoryCount: referenceTotal,
     };
   }
 
@@ -274,7 +289,7 @@ export function evaluateOverallSoldierGrade(
       grade: 'dat',
       avgScore: 1,
       completedCount: scored.length,
-      mandatoryCount: nonExempt.length,
+      mandatoryCount: referenceTotal,
     };
   }
 
@@ -293,7 +308,7 @@ export function evaluateOverallSoldierGrade(
     grade: overall,
     avgScore: Math.round(avg * 100) / 100,
     completedCount: scored.length,
-    mandatoryCount: nonExempt.length,
+    mandatoryCount: referenceTotal,
   };
 }
 
@@ -321,6 +336,8 @@ export interface ExerciseProgressionPoint {
   rawValue: number;
   displayValue: string;
   grade: GradeLevel;
+  unitAvgRawValue: number | null;
+  unitAvgDisplay: string;
 }
 
 export interface ExerciseProgression {
@@ -331,6 +348,9 @@ export interface ExerciseProgression {
   deltaLabel: string;
   latestGrade: GradeLevel;
   latestDisplay: string;
+  latestUnitAvgDisplay: string;
+  commentary: string;
+  recommendedAction: string;
 }
 
 export interface SoldierProgressionSummary {
@@ -339,6 +359,224 @@ export interface SoldierProgressionSummary {
   commentary: string;
   highlights: string[];
   exerciseProgressions: ExerciseProgression[];
+}
+
+interface ExerciseTrainingDrills {
+  remedial: string;
+  improve: string;
+  maintain: string;
+}
+
+const EXERCISE_DRILLS_BY_ID: Record<string, ExerciseTrainingDrills> = {
+  ex_100m: {
+    remedial:
+      'Tăng cường tập xuất phát thấp, chạy đạp sau và biến tốc cự ly ngắn 30–60m (3 buổi/tuần) để cải thiện sức bật và tốc độ đoạn đầu.',
+    improve:
+      'Bổ sung bài tập chạy nâng cao đùi tần số cao và chạy lặp lại 60–80m bấm giờ để rút ngắn thành tích lên mức cao hơn.',
+    maintain:
+      'Duy trì 1–2 buổi chạy tốc độ ngắn/tuần kết hợp khởi động kỹ nhóm cơ đùi sau để giữ vững phong độ Giỏi và phòng chấn thương.',
+  },
+  ex_50mx2: {
+    remedial:
+      'Luyện kỹ thuật giảm tốc, hạ trọng tâm vòng cọc mốc gọn và bứt tốc 20m đầu ngay sau khi quay đầu.',
+    improve:
+      'Tập chạy con thoi 25m–50m đổi hướng liên hoàn kết hợp sức mạnh cổ chân nhằm giảm thời gian mất đà tại điểm vòng.',
+    maintain:
+      'Duy trì bài tập phản xạ quay đầu nhanh và bước chạy tăng tốc đoạn ngắn để giữ ổn định thành tích loại Giỏi.',
+  },
+  ex_xadon: {
+    remedial:
+      'Tổ chức tập bổ trợ kéo xà chia nhỏ nhiều hiệp (5 hiệp × số lần tối đa), kết hợp giữ tĩnh trên xà và tập tăng lực cẳng tay – cơ xô mỗi ngày.',
+    improve:
+      'Áp dụng giáo án tăng dần số lần theo kiểu bậc thang (kim tự tháp) và kiểm soát nhịp thở đều khi kéo để vượt ngưỡng kế tiếp.',
+    maintain:
+      'Duy trì lịch kéo xà đều đặn 3–4 buổi/tuần đúng kỹ thuật (không văng người) để giữ vững sức mạnh kéo loại Giỏi.',
+  },
+  ex_xakep: {
+    remedial:
+      'Tập bổ trợ chống đẩy tay hẹp/tay rộng và chống xà kép chia hiệp ngắn để tăng sức mạnh cơ ngực, cơ tam đầu và ổn định khớp vai.',
+    improve:
+      'Tăng số lần mỗi hiệp theo chu kỳ tuần, kết hợp giữ thẳng thân người và xuống đủ biên độ để nâng hạng thành tích.',
+    maintain:
+      'Duy trì 3 buổi chống xà kép/tuần kèm khởi động kỹ khớp vai – cổ tay để giữ chắc mức Giỏi.',
+  },
+  ex_nangta: {
+    remedial:
+      'Chỉnh lại kỹ thuật phối hợp lực chân – hông – lưng khi đẩy tạ 25kg (tránh chỉ dùng sức tay), tập theo tổ hợp 3–4 hiệp/buổi.',
+    improve:
+      'Rèn nhịp thở đều theo từng nhịp nâng và tăng sức mạnh cơ lõi (plank, gập bụng, gánh tạ nhẹ) để tăng tổng số lần nâng.',
+    maintain:
+      'Duy trì tập tạ đúng tư thế lưng thẳng 2–3 buổi/tuần nhằm bảo toàn phong độ Giỏi và tránh quá tải thắt lưng.',
+  },
+  ex_nhayxa: {
+    remedial:
+      'Chỉnh lại cự ly chạy đà ổn định, điểm giậm nhảy dứt khoát không phạm ván, kết hợp bật bục và bật cóc tăng sức bật cơ đùi.',
+    improve:
+      'Tập phối hợp chạy đà tăng tốc đều với động tác đánh tay và thu chân trên không để tăng thêm độ dài cú nhảy.',
+    maintain:
+      'Duy trì bài tập bật bộc phát nhẹ và căn bước đà chuẩn trước mỗi đợt kiểm tra để giữ ổn định loại Giỏi.',
+  },
+  ex_bat3buoc: {
+    remedial:
+      'Luyện nhịp phối hợp đánh tay – bật liên hoàn 3 bước không bị khựng, bổ sung bật xa tại chỗ và bài tập tăng sức mạnh cổ chân.',
+    improve:
+      'Tăng cường bật vượt rào thấp liên tục và tối ưu góc bật bước 2–3 để đẩy xa cự ly tổng.',
+    maintain:
+      'Duy trì các bài tập sức bật đàn hồi 2 buổi/tuần kết hợp giãn cơ bắp chân để bảo vệ khớp cổ chân và giữ mức Giỏi.',
+  },
+  ex_3000m: {
+    remedial:
+      'Phân bổ tốc độ đều ngay từ km đầu, tập chạy bền 3–5km mang trang bị tăng dần khối lượng (3 buổi/tuần) kết hợp rèn nhịp thở sâu 2-2/3-3.',
+    improve:
+      'Kết hợp chạy bền nền tảng với chạy biến tốc 400–800m mang vũ khí gọn để cải thiện ngưỡng chịu đựng và rút đích 400m cuối.',
+    maintain:
+      'Duy trì chạy bền vũ trang 2 buổi/tuần ở nhịp độ kiểm soát để giữ vững nền tảng thể lực loại Giỏi.',
+  },
+  ex_3000m_thuong: {
+    remedial:
+      'Xây dựng lại nền tảng sức bền bằng chạy chậm liên tục 20–30 phút (3–4 buổi/tuần), tránh xuất phát quá nhanh gây hụt hơi giữa chặng.',
+    improve:
+      'Đưa bài tập chạy biến tốc 600–1000m bấm giờ và điều chỉnh guồng chân đều để rút ngắn thời gian về đích.',
+    maintain:
+      'Duy trì lịch chạy bền định kỳ 2–3 buổi/tuần kết hợp phục hồi, giãn cơ sau chạy để giữ phong độ Giỏi bền vững.',
+  },
+  ex_vc_100: {
+    remedial:
+      'Tập tách riêng từng chướng ngại vật (tường, cầu độc mộc, rào) cho nhuần nhuyễn để loại bỏ lỗi khựng, sau đó mới ghép chạy liên hoàn.',
+    improve:
+      'Luyện chuyển tiếp nhanh giữa các chướng ngại và chạy ghép tuyến bấm giờ từng chặng để rút ngắn thêm thời gian hoàn thành.',
+    maintain:
+      'Duy trì luyện tập ghép tuyến định kỳ chú trọng kỹ thuật tiếp đất an toàn nhằm giữ vững tốc độ loại Giỏi.',
+  },
+  ex_vc_k91: {
+    remedial:
+      'Củng cố kỹ thuật từng chướng ngại tuyến K91 và động tác tiếp đất an toàn, tập ghép đoạn ngắn trước khi chạy toàn tuyến bấm giờ.',
+    improve:
+      'Rèn tốc độ chuyển nhịp giữa các chướng ngại và sức mạnh bộc phát toàn thân để rút gọn thêm 2–4 giây.',
+    maintain:
+      'Duy trì chạy tuyến K91 định kỳ theo đúng quy chuẩn an toàn thao trường để giữ chắc thành tích loại Giỏi.',
+  },
+  ex_boi: {
+    remedial:
+      'Chỉnh lại kỹ thuật thở nước đều hai bên và tư thế thân nổi thẳng giảm lực cản; tập bơi ngắt quãng 25m–50m tăng dần cự ly liên tục.',
+    improve:
+      'Rèn nhịp đạp chân gọn và quạt tay dài hết biên độ kết hợp bơi liên tục 3 phút bấm cự ly để vươn lên hạng cao hơn.',
+    maintain:
+      'Duy trì bơi rèn luyện 1–2 buổi/tuần giữ cảm giác nước và nhịp thở sâu để bảo toàn thành tích Giỏi.',
+  },
+};
+
+function getExerciseDrills(exercise: Exercise): ExerciseTrainingDrills {
+  if (EXERCISE_DRILLS_BY_ID[exercise.id]) {
+    return EXERCISE_DRILLS_BY_ID[exercise.id];
+  }
+  const cat = (exercise.category || '').toLowerCase();
+  if (cat.includes('nhanh')) {
+    return {
+      remedial: 'Tăng cường bài tập xuất phát, phản xạ và chạy tốc độ ngắn 30–60m (3 buổi/tuần).',
+      improve: 'Kết hợp tập tần số bước chạy và bứt tốc bấm giờ cự ly ngắn để nâng hạng thành tích.',
+      maintain: 'Duy trì tập tốc độ ngắn định kỳ kèm khởi động kỹ cơ đùi để giữ phong độ Giỏi.',
+    };
+  }
+  if (cat.includes('mạnh')) {
+    return {
+      remedial: 'Tập sức mạnh bổ trợ chia nhiều hiệp ngắn mỗi ngày, ưu tiên đúng kỹ thuật động tác.',
+      improve: 'Tăng dần khối lượng và số lần lặp theo tuần kết hợp kiểm soát nhịp thở đều.',
+      maintain: 'Duy trì lịch rèn sức mạnh 2–3 buổi/tuần đúng kỹ thuật để giữ vững mức Giỏi.',
+    };
+  }
+  if (cat.includes('bền')) {
+    return {
+      remedial: 'Tăng dần thời lượng chạy/tập bền cường độ vừa (3 buổi/tuần) và rèn nhịp thở đều.',
+      improve: 'Bổ sung bài tập biến tốc trung bình để nâng ngưỡng chịu đựng và cải thiện tốc độ về đích.',
+      maintain: 'Duy trì bài tập sức bền định kỳ 2 buổi/tuần để bảo toàn nền tảng thể lực loại Giỏi.',
+    };
+  }
+  if (cat.includes('tổng hợp')) {
+    return {
+      remedial: 'Tập tách riêng từng chướng ngại vật cho thuần thục trước khi ghép chạy liên hoàn toàn tuyến.',
+      improve: 'Luyện chuyển tiếp nhanh giữa các giai đoạn và bấm giờ từng đoạn để rút ngắn thời gian.',
+      maintain: 'Duy trì tập ghép toàn tuyến định kỳ kết hợp bảo đảm an toàn tiếp đất để giữ mức Giỏi.',
+    };
+  }
+  if (cat.includes('bơi')) {
+    return {
+      remedial: 'Chỉnh kỹ thuật thở nước và tư thế lướt thẳng, tập bơi ngắt quãng tăng dần cự ly liên tục.',
+      improve: 'Tối ưu độ dài sải tay và nhịp đạp chân để tăng cự ly bơi trong cùng thời gian.',
+      maintain: 'Duy trì bơi rèn luyện định kỳ 1–2 buổi/tuần để giữ cảm giác nước và thành tích Giỏi.',
+    };
+  }
+  return {
+    remedial: 'Tổ chức kèm cặp kỹ thuật động tác và tập bổ trợ định kỳ 3 buổi/tuần trước đợt kiểm tra tiếp theo.',
+    improve: 'Tăng dần cường độ rèn luyện theo kế hoạch tuần để nâng xếp loại ở đợt kiểm tra tới.',
+    maintain: 'Duy trì cường độ tập luyện ổn định hiện tại để giữ vững thành tích loại Giỏi.',
+  };
+}
+
+function buildPerExerciseGuidance(
+  exercise: Exercise,
+  latestDisplay: string,
+  latestGrade: GradeLevel,
+  trend: ProgressionTrend,
+  deltaLabel: string
+): { commentary: string; recommendedAction: string } {
+  const drills = getExerciseDrills(exercise);
+  const gradeLabel = GRADE_LABELS[latestGrade];
+
+  let commentary = '';
+  let recommendedAction = '';
+
+  if (latestGrade === 'khong_dat') {
+    if (trend === 'declined') {
+      commentary = `Đợt gần nhất đạt ${latestDisplay} (${gradeLabel}), giảm (${deltaLabel}) so với đợt trước; phong độ đang đi xuống rõ rệt.`;
+      recommendedAction = `Kiểm tra lại tình trạng sức khỏe, đưa vào diện kèm cặp bổ trợ ngay. ${drills.remedial}`;
+    } else if (trend === 'improved') {
+      commentary = `Đợt gần nhất đạt ${latestDisplay} (${gradeLabel}); tuy đã cải thiện (${deltaLabel}) nhưng vẫn chưa vượt ngưỡng Đạt.`;
+      recommendedAction = `Tiếp tục bám sát đà tiến bộ hiện có và tăng cường buổi phụ đạo. ${drills.remedial}`;
+    } else if (trend === 'stable') {
+      commentary = `Thành tích dừng ở mức ${latestDisplay} (${gradeLabel}) và chưa cải thiện so với đợt trước.`;
+      recommendedAction = `Điều chỉnh lại giáo án tập luyện sát thể trạng quân nhân. ${drills.remedial}`;
+    } else {
+      commentary = `Ghi nhận 1 đợt đạt ${latestDisplay} (${gradeLabel}), hiện còn thấp hơn ngưỡng chuẩn yêu cầu.`;
+      recommendedAction = `Sớm xây dựng kế hoạch tập bổ trợ riêng cho nội dung này. ${drills.remedial}`;
+    }
+  } else if (latestGrade === 'gioi') {
+    if (trend === 'improved') {
+      commentary = `Đạt loại Giỏi (${latestDisplay}) và tiếp tục tiến bộ (${deltaLabel}); đây là nội dung thế mạnh nổi bật.`;
+      recommendedAction = `Biểu dương, có thể phân công làm nòng cốt hỗ trợ đồng đội trong tiểu đội. ${drills.maintain}`;
+    } else if (trend === 'declined') {
+      commentary = `Vẫn giữ mức Giỏi (${latestDisplay}) nhưng có dấu hiệu giảm nhẹ (${deltaLabel}) so với đợt trước.`;
+      recommendedAction = `Chú ý nhịp độ tập luyện và chế độ hồi phục để tránh tụt xuống loại Khá. ${drills.maintain}`;
+    } else {
+      commentary = `Duy trì vững vàng ở mức Giỏi (${latestDisplay}), nền tảng kỹ thuật và thể lực rất tốt.`;
+      recommendedAction = drills.maintain;
+    }
+  } else if (latestGrade === 'kha') {
+    if (trend === 'improved') {
+      commentary = `Đạt loại Khá (${latestDisplay}), tiến bộ tích cực (${deltaLabel}) và đang tiệm cận ngưỡng Giỏi.`;
+      recommendedAction = `Đặt mục tiêu bứt phá lên loại Giỏi ở đợt kiểm tra tới. ${drills.improve}`;
+    } else if (trend === 'declined') {
+      commentary = `Đạt loại Khá (${latestDisplay}) nhưng thành tích giảm (${deltaLabel}) so với đợt trước.`;
+      recommendedAction = `Rà soát lại khối lượng tập và khắc phục sớm điểm hụt để lấy lại phong độ. ${drills.improve}`;
+    } else {
+      commentary = `Ổn định ở mức Khá (${latestDisplay}), có nền tảng tốt để phấn đấu lên loại Giỏi.`;
+      recommendedAction = drills.improve;
+    }
+  } else {
+    // 'dat' or other scored non-fail grade
+    if (trend === 'improved') {
+      commentary = `Đạt yêu cầu (${latestDisplay}) và đang tiến bộ (${deltaLabel}), có triển vọng sớm lên loại Khá.`;
+      recommendedAction = `Giữ vững đà rèn luyện và nâng nhẹ cường độ theo tuần. ${drills.improve}`;
+    } else if (trend === 'declined') {
+      commentary = `Thành tích giảm về mức Đạt (${latestDisplay}, ${deltaLabel}), sát ngưỡng không đạt nên cần chú ý.`;
+      recommendedAction = `Củng cố lại kỹ thuật và tăng buổi tập bổ trợ tránh nguy cơ không đạt ở đợt sau. ${drills.remedial}`;
+    } else {
+      commentary = `Đạt yêu cầu cơ bản (${latestDisplay}), thành tích còn ở mức trung bình chưa bứt phá.`;
+      recommendedAction = `Tăng cường rèn luyện chuyên sâu để nâng lên mức Khá. ${drills.improve}`;
+    }
+  }
+
+  return { commentary, recommendedAction };
 }
 
 function formatDeltaText(deltaAbs: number, unit: MeasurementUnit, improved: boolean): string {
@@ -367,6 +605,23 @@ function formatDeltaText(deltaAbs: number, unit: MeasurementUnit, improved: bool
   return improved ? 'đạt chuẩn' : 'chưa đạt';
 }
 
+export function formatAverageMeasurementValue(
+  avg: number | null,
+  unit: MeasurementUnit
+): string {
+  if (avg === null || Number.isNaN(avg)) return '—';
+  if (unit === 'dat_khong_dat') return `${Math.round(avg * 100)}% đạt`;
+  if (unit === 'phut_giay') return formatMeasurementValue(Math.round(avg), 'phut_giay');
+  if (unit === 'giay') return avg.toFixed(1).replace('.', '"');
+  if (unit === 'met') {
+    if (avg >= 20) {
+      return `${(Math.round(avg * 10) / 10).toFixed(1).replace('.', ',').replace(/,0$/, '')}m`;
+    }
+    return `${avg.toFixed(2).replace('.', ',')}m`;
+  }
+  return (Math.round(avg * 10) / 10).toFixed(1).replace('.', ',').replace(/,0$/, '');
+}
+
 export function analyzeSoldierProgression(
   soldier: Soldier,
   sessions: {id: string; title: string; date: string}[],
@@ -377,6 +632,20 @@ export function analyzeSoldierProgression(
   const soldierResults = results.filter((r) => r.soldierId === soldier.id);
   const resByKey = new Map(soldierResults.map((r) => [`${r.sessionId}::${r.exerciseId}`, r]));
 
+  // Pre-compute unit-wide average per (sessionId, exerciseId) across all non-exempt scored soldiers
+  const unitAgg = new Map<string, {sum: number; count: number}>();
+  for (const r of results) {
+    if (r.isExempt || r.rawValue === null || Number.isNaN(r.rawValue)) continue;
+    const key = `${r.sessionId}::${r.exerciseId}`;
+    const entry = unitAgg.get(key);
+    if (entry) {
+      entry.sum += r.rawValue;
+      entry.count += 1;
+    } else {
+      unitAgg.set(key, {sum: r.rawValue, count: 1});
+    }
+  }
+
   const exerciseProgressions: ExerciseProgression[] = [];
 
   for (const ex of exercises) {
@@ -384,6 +653,16 @@ export function analyzeSoldierProgression(
     for (const ses of chronological) {
       const r = resByKey.get(`${ses.id}::${ex.id}`);
       if (!r || r.isExempt || r.rawValue === null) continue;
+      const agg = unitAgg.get(`${ses.id}::${ex.id}`);
+      const unitAvgRaw =
+        agg && agg.count > 0
+          ? ex.unit === 'phut_giay'
+            ? Math.round(agg.sum / agg.count)
+            : ex.unit === 'met' && agg.sum / agg.count < 20
+              ? Math.round((agg.sum / agg.count) * 100) / 100
+              : Math.round((agg.sum / agg.count) * 10) / 10
+          : null;
+
       points.push({
         sessionId: ses.id,
         sessionTitle: ses.title,
@@ -392,6 +671,8 @@ export function analyzeSoldierProgression(
         rawValue: r.rawValue,
         displayValue: r.displayValue || formatMeasurementValue(r.rawValue, ex.unit),
         grade: r.grade,
+        unitAvgRawValue: unitAvgRaw,
+        unitAvgDisplay: formatAverageMeasurementValue(unitAvgRaw, ex.unit),
       });
     }
     if (points.length === 0) continue;
@@ -429,6 +710,14 @@ export function analyzeSoldierProgression(
       }
     }
 
+    const guidance = buildPerExerciseGuidance(
+      ex,
+      latest.displayValue,
+      latest.grade,
+      trend,
+      deltaLabel
+    );
+
     exerciseProgressions.push({
       exercise: ex,
       points,
@@ -437,6 +726,9 @@ export function analyzeSoldierProgression(
       deltaLabel,
       latestGrade: latest.grade,
       latestDisplay: latest.displayValue,
+      latestUnitAvgDisplay: latest.unitAvgDisplay,
+      commentary: guidance.commentary,
+      recommendedAction: guidance.recommendedAction,
     });
   }
 

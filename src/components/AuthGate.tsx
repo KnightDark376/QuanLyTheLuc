@@ -80,13 +80,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 src="/assets/aistudio/image_703b6c36.png"
                 alt="Logo Trường Sĩ quan Công binh"
                 referrerPolicy="no-referrer"
-                className="w-11 h-11 rounded-full object-contain bg-white p-0.5 shrink-0"
+                className="w-11 h-11 rounded-full object-contain bg-white keep-light p-0.5 shrink-0"
               />
               <div className="min-w-0">
-                <div className="font-display text-[15px] sm:text-[17px] font-bold tracking-[0.01em] text-white leading-tight whitespace-nowrap">
+                <div className="font-display text-[15px] sm:text-[17px] font-bold tracking-[0.01em] text-white leading-snug whitespace-nowrap">
                   TRƯỜNG SĨ QUAN CÔNG BINH
                 </div>
-                <div className="mt-1 text-[8.5px] sm:text-[9px] font-semibold tracking-[0.02em] text-[#F5D67B] leading-none whitespace-nowrap">
+                <div className="mt-0.5 text-[10px] sm:text-[10.5px] font-semibold tracking-[0.02em] text-[#F5D67B] leading-snug">
                   KỶ LUẬT - CHÍNH QUY - TINH NHUỆ - HIỆN ĐẠI
                 </div>
               </div>

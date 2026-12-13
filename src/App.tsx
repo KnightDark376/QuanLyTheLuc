@@ -7,8 +7,12 @@ import {
   HeartPulse,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
+  Moon,
+  Phone,
   Settings,
+  Sun,
   Users,
   WifiOff,
   X,
@@ -36,7 +40,7 @@ import type {
 type NavTab = 'dashboard' | 'roster' | 'scoring' | 'schedule' | 'health' | 'analytics' | 'settings';
 
 const NAV_ITEMS: Array<{id: NavTab; label: string; icon: React.ComponentType<{className?: string}>}> = [
-  {id: 'dashboard', label: 'Tổng quan chỉ huy', icon: LayoutDashboard},
+  {id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard},
   {id: 'roster', label: 'Hồ sơ quân nhân', icon: Users},
   {id: 'scoring', label: 'Nhập điểm nhanh', icon: ClipboardEdit},
   {id: 'schedule', label: 'Lịch kiểm tra', icon: Calendar},
@@ -64,6 +68,23 @@ export default function App() {
   const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return window.localStorage.getItem('tsqcb_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      window.localStorage.setItem('tsqcb_theme', theme);
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [theme]);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -208,9 +229,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F4ECD8] flex">
-      {/* Desktop Left Sidebar (256px) — Deep Crimson */}
-      <aside className="no-print hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#7C1D1B] to-[#5B1312] text-white border-r border-[#4B0E0D] min-h-screen sticky top-0 h-screen">
-        <div className="h-16 px-4 border-b border-white/15 flex flex-col justify-center">
+      {/* Desktop Left Sidebar (240px) — Deep Crimson */}
+      <aside className="no-print hidden lg:flex lg:flex-col w-60 shrink-0 bg-gradient-to-b from-[#7C1D1B] to-[#5B1312] dark:from-[#541312] dark:to-[#350B0A] text-white border-r border-[#4B0E0D] dark:border-[#2A0808] min-h-screen sticky top-0 h-screen">
+        <div className="h-[96px] px-4 border-b border-white/15 flex flex-col justify-center">
           <span className="font-display text-sm font-bold text-white tracking-tight leading-snug truncate">
             Quản lý thể lực quân nhân
           </span>
@@ -338,8 +359,8 @@ export default function App() {
 
       {/* Right Main Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar — Deep Crimson with Official School Emblem, Name & Motto */}
-        <header className="no-print h-16 bg-gradient-to-r from-[#7C1D1B] to-[#5E1312] text-white border-b-2 border-[#D4AF37]/80 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        {/* Top Bar — Deep Crimson with Official School Emblem, Name, Motto, Contact Info & Theme Switcher */}
+        <header className="no-print min-h-[96px] py-2.5 bg-gradient-to-r from-[#7C1D1B] to-[#5E1312] dark:from-[#541312] dark:to-[#380C0B] text-white border-b-2 border-[#D4AF37]/80 dark:border-[#D4AF37]/50 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
@@ -348,25 +369,25 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0">
               <img
                 src="/assets/aistudio/image_703b6c36.png"
                 alt="Logo Trường Sĩ quan Công binh"
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-contain bg-white p-0.5 shrink-0"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-contain bg-white keep-light p-0.5 shrink-0 shadow-xs"
               />
               <div className="min-w-0">
-                <div className="font-display text-sm sm:text-base font-bold tracking-[0.01em] text-white leading-tight whitespace-nowrap truncate">
+                <div className="font-display text-lg sm:text-[22px] xl:text-[26px] font-bold tracking-[0.045em] text-white leading-tight whitespace-nowrap">
                   TRƯỜNG SĨ QUAN CÔNG BINH
                 </div>
-                <div className="mt-0.5 text-[8.5px] sm:text-[9.5px] font-semibold tracking-[0.02em] text-[#F5D67B] leading-none whitespace-nowrap truncate">
+                <div className="mt-1 text-[10px] sm:text-[11px] xl:text-[11.5px] font-semibold tracking-[0.015em] text-[#F5D67B] leading-snug whitespace-nowrap">
                   KỶ LUẬT - CHÍNH QUY - TINH NHUỆ - HIỆN ĐẠI
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
             {isInstallable && !isInstalled && (
               <button
                 onClick={install}
@@ -376,20 +397,76 @@ export default function App() {
                 Cài Desktop App
               </button>
             )}
-            {canEdit && activeTab !== 'scoring' && (
-              <button
-                onClick={() => setActiveTab('scoring')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#F5D67B] hover:bg-[#ECC65E] text-[#4A1210] text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+
+            {/* Compact Light/Dark Switcher on Mobile/Tablet (< lg) */}
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              title={theme === 'dark' ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+              aria-label="Chuyển đổi giao diện Sáng / Tối"
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-black/25 hover:bg-black/35 border border-[#F5D67B]/40 text-[#FFF8E7] text-xs font-medium rounded-md transition-colors shrink-0 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#F5D67B]" />
+                  <span>Sáng</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-[#F5D67B]" />
+                  <span>Tối</span>
+                </>
+              )}
+            </button>
+
+            {/* Desktop Address, Phone & Light/Dark Mode Toggle right below */}
+            <div className="hidden lg:flex flex-col items-end justify-center gap-1 text-right">
+              <div className="flex items-center gap-1.5 text-xs xl:text-[13px] font-medium text-white leading-snug whitespace-nowrap">
+                <MapPin className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" />
+                <span>229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs xl:text-[13px] font-semibold text-white leading-snug whitespace-nowrap font-mono tabular-nums">
+                <Phone className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" />
+                <span>(0274) 3859 632</span>
+              </div>
+              <div
+                className="mt-0.5 inline-flex items-center gap-0.5 bg-black/25 border border-[#F5D67B]/35 rounded-md p-0.5"
+                role="group"
+                aria-label="Chế độ hiển thị Sáng / Tối"
               >
-                <ClipboardEdit className="w-3.5 h-3.5" />
-                Nhập điểm nhanh
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => setTheme('light')}
+                  aria-pressed={theme === 'light'}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    theme === 'light'
+                      ? 'bg-[#F5D67B] text-[#4A1210] shadow-xs'
+                      : 'text-[#F7E8D0]/85 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Sun className="w-3 h-3 shrink-0" />
+                  <span>Sáng</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme('dark')}
+                  aria-pressed={theme === 'dark'}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    theme === 'dark'
+                      ? 'bg-[#F5D67B] text-[#4A1210] shadow-xs'
+                      : 'text-[#F7E8D0]/85 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Moon className="w-3 h-3 shrink-0" />
+                  <span>Tối</span>
+                </button>
+              </div>
+            </div>
           </div>
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-5 lg:p-6 w-full">
           {!snapshot ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

@@ -1,61 +1,90 @@
-# Ghi chú Phát hành (Release Notes) — v1.0.0
+# GHI CHÚ PHÁT HÀNH (RELEASE NOTES) — PHIÊN BẢN v1.0.0
 
-**Sản phẩm:** Phần mềm Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh  
-**Phiên bản:** `1.0.0`  
-**Ngày phát hành:** 12/12/2026  
-**Nền tảng:** Windows 10 / Windows 11 (64-bit) — Tệp thực thi độc lập (`.exe`), không cần cài đặt Node.js hay công cụ bổ trợ.  
-**Chi phí vận hành:** 0 đồng (chạy hoàn toàn cục bộ, chia sẻ dữ liệu nội bộ qua mạng LAN/Wi-Fi).
+- **Tên phần mềm:** Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
+- **Đơn vị áp dụng:** Trường Sĩ quan Công binh (229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`)
+- **Phiên bản:** `v1.0.0` (Bản phát hành chính thức đầu tiên)
+- **Ngày phát hành:** 13/12/2026
+- **Nền tảng mục tiêu:** Windows 10 / Windows 11 (64-bit) — Tệp thực thi độc lập `QuanLyTheLuc-TSQCB.exe`
+- **Mô hình vận hành:** 100% nội bộ, miễn phí, lưu trữ SQLite cục bộ, đồng bộ thời gian thực qua mạng LAN / Wi-Fi
 
 ---
 
 ## 1. Thành phần trong gói phát hành (`release/`)
 
 | Tệp tin | Mô tả |
-| --- | --- |
-| `QuanLyTheLuc-TSQCB.exe` | Ứng dụng Desktop Windows 64-bit độc lập (tích hợp sẵn máy chủ nội bộ, giao diện ứng dụng, cơ sở dữ liệu SQLite và kênh đồng bộ LAN thời gian thực). |
-| `USER_MANUAL.md` | Tài liệu Hướng dẫn Sử dụng chi tiết cho Chỉ huy, Cán bộ huấn luyện và Người xem. |
-| `RELEASE_NOTES.md` | Ghi chú phát hành phiên bản `v1.0.0`. |
-| `HUONG_DAN_NHANH.txt` | Hướng dẫn khởi chạy nhanh đọc trực tiếp bằng Notepad trên Windows. |
+| :--- | :--- |
+| `QuanLyTheLuc-TSQCB.exe` | Ứng dụng Desktop Windows 64-bit độc lập (tích hợp sẵn máy chủ nội bộ Express, giao diện React, cơ sở dữ liệu SQLite và kênh đồng bộ LAN WebSocket). Không cần cài Node.js hay phần mềm phụ trợ. |
+| `RELEASE_NOTES.md` / `.pdf` | Tài liệu Ghi chú Phát hành chính thức phiên bản `v1.0.0`. |
+| `USER_MANUAL.md` / `.pdf` | Tài liệu Hướng dẫn Sử dụng chi tiết cho 7 phân hệ và bảng giải thích đầy đủ toàn bộ chức năng, ký hiệu, quy ước chấm điểm. |
+| `THUYET_MINH_UNG_DUNG.md` / `.pdf` | Bản Thuyết minh Kỹ thuật ứng dụng đầy đủ từ Phân tích yêu cầu → Thiết kế hệ thống → Cài đặt mã nguồn → Kiểm thử, đóng gói & phát hành. |
+| `HUONG_DAN_NHANH.txt` | Hướng dẫn khởi chạy nhanh (mở trực tiếp bằng Notepad trên Windows). |
 
 ---
 
-## 2. Tính năng nổi bật trong phiên bản v1.0.0
+## 2. Tính năng chính trong phiên bản v1.0.0
 
-### 2.1. Quản lý Hồ sơ Quân nhân theo biên chế
-- Tổ chức đơn vị phân cấp 2 lớp (**Đại đội → Trung đội**), hỗ trợ thêm/sửa/xóa cơ cấu đơn vị linh hoạt.
-- Quản lý hồ sơ cá nhân đầy đủ: Mã quân nhân, Họ tên, Quân hàm, Chức vụ, Năm sinh (tự tính tuổi và nhóm tuổi QĐNDVN), Giới tính, Chiều cao/Cân nặng (tự tính BMI), Phân loại sức khỏe và ghi chú y tế.
-- Ngăn xem chi tiết cá nhân kèm biểu đồ tiến bộ và lịch sử kiểm tra qua nhiều đợt.
+### 2.1. Phân hệ Tổng quan
+- Hiển thị bộ lọc theo **Đợt kiểm tra**, tự động gắn nhãn **Bộ tiêu chuẩn áp dụng** và thứ tự lần kiểm tra định kỳ trong tháng (ví dụ: *Định kỳ Tháng 12/2026 — Lần 2*).
+- **4 thẻ chỉ số trọng tâm (KPI):** Quân số biên chế & tiến độ chấm điểm, Tỷ lệ Đạt yêu cầu (đối chiếu chỉ tiêu đơn vị mặc định `≥ 80%`), Tỷ lệ Khá – Giỏi, và Sức khỏe & Miễn giảm.
+- **Dải kết quả theo 5 nhóm tiêu chuẩn (12 nội dung):** Hiển thị tỷ lệ Đạt, tỷ lệ Giỏi và tự động chỉ rõ nội dung có tỷ lệ đạt thấp nhất trong từng nhóm.
+- **Biểu đồ thanh ngang so sánh kết quả theo Đại đội:** Hiển thị đầy đủ **tên Đại đội**, chuyển đổi linh hoạt giữa chế độ **Tỷ lệ (%)** (có vạch mốc chỉ tiêu đơn vị) và **Quân số**, kèm tên chỉ huy Đại đội và phân bố chi tiết Giỏi / Khá / Đạt / Chưa đạt.
+- **Biểu đồ đường so sánh các Đại đội theo từng nội dung kiểm tra:** So sánh trực quan sự khác biệt giữa các Đại đội và đường **TB toàn đơn vị** trên toàn bộ 12 nội dung, có bộ lọc theo 5 nhóm tiêu chuẩn, nút chuyển **Tỷ lệ Đạt (%)** / **Tỷ lệ Khá – Giỏi (%)** và chú giải hiển thị thành tích trung bình thực tế khi di chuột.
+- **Lịch kiểm tra hiện hành & sắp tới** kèm bộ tiêu chuẩn áp dụng, và danh sách **Quân nhân cần chú ý** (liệt kê chính xác môn chưa đạt, môn tạm miễn hoặc trường hợp giảm phong độ — bấm trực tiếp vào từng dòng để mở hồ sơ chi tiết).
 
-### 2.2. Nhập kết quả nhanh & Tự động xếp loại chuẩn QĐNDVN
-- Tích hợp sẵn bảng tiêu chuẩn rèn luyện thể lực QĐNDVN theo **giới tính (Nam/Nữ)** và **4 nhóm tuổi** (`≤ 35 tuổi`, `36–40 tuổi`, `41–45 tuổi`, `> 45 tuổi duy trì sức khỏe`) cho các nội dung: **Chạy 100m**, **Chạy 3000m vũ trang**, **Co tay xà đơn**, **Bơi quân sự 100m**, và **Bật xa tại chỗ**.
-- Nhập điểm tốc độ cao dạng bảng tính; tự động xem trước và tính xếp loại từng môn và xếp loại chung (`Giỏi`, `Khá`, `Đạt`, `Chưa đạt`, `Miễn kiểm tra`).
-- Chỉ huy có thể chỉnh sửa ngưỡng điểm hoặc thêm nội dung kiểm tra đặc thù của đơn vị; hệ thống tự động tính lại xếp loại toàn bộ kết quả liên quan.
+### 2.2. Phân hệ Hồ sơ quân nhân
+- Quản lý biên chế 2 cấp (**Đại đội / Trung đội**), hỗ trợ thêm, chỉnh sửa, tìm kiếm và lọc nhanh theo đơn vị, nhóm tuổi, phân loại sức khỏe.
+- Tự động tính tuổi, nhóm tuổi QĐNDVN và chỉ số **BMI**.
+- **Giao diện đánh giá chi tiết toàn màn hình:** Khi chọn một quân nhân, hệ thống mở toàn bộ trang chi tiết (có nút quay lại danh sách, chuyển nhanh quân nhân trước/sau, so sánh trực tiếp 2 quân nhân và sửa hồ sơ).
+- **Phân tích tiến bộ tự động 12 nội dung:** Hiển thị biểu đồ đường riêng cho từng nội dung kèm **3 đường ngưỡng tiêu chuẩn (G / K / Đ)** theo bộ tiêu chuẩn tùy chọn, **đường Trung bình toàn đơn vị**, **Nhận xét tự động** và **Biện pháp huấn luyện đề xuất** cụ thể cho từng môn.
+- Hỗ trợ xuất danh sách biên chế quân nhân ra tệp Excel (`.xlsx`).
 
-### 2.3. Lịch kiểm tra & Sổ theo dõi sức khỏe
-- Quản lý các đợt kiểm tra Định kỳ, Tổng kiểm tra năm, Đột xuất kèm trạng thái (`Sắp diễn ra`, `Đang kiểm tra`, `Đã hoàn thành`) và thống kê quân số tham gia / tỷ lệ Đạt.
-- Sổ theo dõi sức khỏe quân nhân (Loại 1, Loại 2, Loại 3, Tạm miễn kiểm tra) hỗ trợ đánh dấu miễn riêng từng môn kiểm tra và ngày dự kiến tái kiểm tra — tự động đồng bộ sang bảng nhập điểm để tránh chấm nhầm *Chưa đạt*.
+### 2.3. Phân hệ Nhập điểm nhanh
+- Chọn **Đợt kiểm tra** là hệ thống tự động áp dụng đúng **Bộ tiêu chuẩn** đã cấu hình từ lịch kiểm tra (hiển thị rõ bộ tiêu chuẩn đang dùng).
+- Hỗ trợ lọc linh hoạt theo **Đại đội**, **Trung đội**, **Học viên / Quân nhân cụ thể** và **Nhóm tiêu chuẩn** (5 nhóm / 12 nội dung).
+- Tự động nhận diện linh hoạt định dạng nhập liệu (giây `13.4` / `13"4`, phút:giây `12:45` / `12'45"`, số lần, mét, Đạt/Không đạt), tính trước xếp loại từng môn và xếp loại chung tức thì.
+- Hỗ trợ đánh dấu **Miễn** riêng từng môn (tự động đồng bộ từ Sổ sức khỏe), lưu hàng loạt theo giao dịch SQLite (Transaction) và đồng bộ tức thời qua LAN.
 
-### 2.4. Phân tích, Xếp hạng, Xuất Excel & In biên bản
-- Bảng điều khiển tổng quan chỉ huy hiển thị tỷ lệ Đạt đối chiếu mốc chuẩn đơn vị (mặc định ≥ 80%), biểu đồ cột xếp chồng so sánh giữa các Đại đội và danh sách quân nhân cần chú ý.
-- Biểu đồ đường theo dõi tiến bộ qua các đợt kiểm tra và bảng xếp hạng quân nhân tiêu biểu.
-- Xuất tệp **Excel (`.xlsx`)** định dạng chuẩn tiếng Việt và chế độ **In biên bản A4** theo biểu mẫu hành chính quân sự.
+### 2.4. Phân hệ Lịch kiểm tra
+- Quản lý toàn bộ kế hoạch kiểm tra: **Định kỳ hàng tháng**, **Tổng kiểm tra năm** và **Kiểm tra đột xuất**.
+- Chọn trực tiếp **Bộ tiêu chuẩn áp dụng** ngay khi lập lịch; khi đổi bộ tiêu chuẩn của đợt kiểm tra, hệ thống tự động tính lại toàn bộ xếp loại của đợt đó.
+- Với loại **Định kỳ**, hệ thống tự động xác định số thứ tự **Lần 1, Lần 2, ...** trong từng tháng dựa theo ngày tổ chức để gộp báo cáo định kỳ theo tháng.
+- Cập nhật nhanh trạng thái đợt kiểm tra (**Sắp diễn ra** / **Đang kiểm tra** / **Đã hoàn thành**) và mở thẳng sang màn hình Nhập điểm nhanh.
 
-### 2.5. Chia sẻ mạng LAN/Wi-Fi thời gian thực & An toàn dữ liệu
-- Đồng bộ tức thì qua **WebSocket nội bộ**: khi Cán bộ nhập điểm từ laptop hoặc máy tính bảng cùng mạng Wi-Fi, máy Chỉ huy lập tức cập nhật bảng điểm và biểu đồ.
-- Phân quyền truy cập 3 vai trò rõ ràng trên máy chủ: **Chỉ huy** (toàn quyền), **Cán bộ huấn luyện** (theo Đại đội hoặc toàn đơn vị), **Người xem** (chỉ đọc và xuất báo cáo).
-- Mật khẩu lưu dưới dạng mã băm `scrypt` kèm muối ngẫu nhiên; toàn bộ dữ liệu lưu trong một tệp `data\quanluc.db` duy nhất và hỗ trợ **Sao lưu / Khôi phục toàn phần bằng tệp JSON**.
+### 2.5. Phân hệ Sổ sức khỏe
+- Ghi nhận lịch sử theo dõi quân y: phân loại sức khỏe (**Loại 1**, **Loại 2**, **Loại 3**, **Tạm miễn**), chẩn đoán chấn thương/bệnh lý, tích chọn danh sách nội dung miễn kiểm tra và ngày dự kiến tái kiểm tra.
+- Tự động đồng bộ trạng thái sức khỏe và danh sách môn miễn sang **Hồ sơ quân nhân**, **Nhập điểm nhanh** và bảng **Quân nhân cần chú ý**.
+
+### 2.6. Phân hệ Phân tích & Báo cáo
+- Hai chế độ báo cáo độc lập: **Báo cáo theo từng đợt** và **Báo cáo định kỳ theo tháng** (chọn tháng cần xuất, tự động gộp toàn bộ các lần kiểm tra định kỳ trong tháng).
+- Hiển thị 5 thẻ KPI, biểu đồ xu hướng tiến bộ qua các đợt, bảng xếp hạng **Quân nhân tiêu biểu**, biểu đồ tỷ lệ Đạt/Giỏi theo từng môn và bảng đối chiếu **TB đơn vị vs mốc G / K / Đ**.
+- **Xuất Excel (`.xlsx`) chuẩn mẫu biểu quân sự:**
+  - **Định kỳ theo tháng:** Bảng tổng hợp 3 tầng tiêu đề gộp (`TT | Họ và tên | Cấp bậc | Chức vụ | Đơn vị` → `Nhóm tiêu chuẩn` → `Tên nội dung kiểm tra` → `Lần 1 | Lần 2 | ...` → `Tổng kết tháng`) kèm các trang chi tiết riêng cho từng lần kiểm tra trong tháng.
+  - **Theo từng đợt kiểm tra:** Bảng 2 tầng tiêu đề gộp (`TT | Họ và tên | Cấp bậc | Chức vụ | Đơn vị` → `Nhóm tiêu chuẩn` → `Tên nội dung kiểm tra` → `Xếp loại chung`), không có hàng hiển thị Lần.
+- **In biên bản khổ A4 ngang:** Có đầy đủ Quốc hiệu, Tiêu ngữ, Tên đơn vị và phần chữ ký xác nhận của Cán bộ huấn luyện & Chỉ huy đơn vị.
+
+### 2.7. Phân hệ Cài đặt & Sao lưu
+- **Mạng LAN & Desktop App:** Tự động hiển thị địa chỉ IP nội bộ (`http://192.168.x.x:3000`), danh sách máy trạm đang kết nối trực tiếp qua WebSocket và dung lượng tệp CSDL SQLite.
+- **Quản lý Bộ tiêu chuẩn & Nội dung kiểm tra:** Tích hợp sẵn **4 bộ tiêu chuẩn** (*Học viên sĩ quan*, *Chiến sĩ nghĩa vụ*, *Sĩ quan & QNCN dưới 36 tuổi*, *Sĩ quan & QNCN từ 36–45 tuổi*) cùng **12 nội dung thuộc 5 nhóm tiêu chuẩn**. Chỉ huy có thể tạo/nhân bản/xóa bộ tiêu chuẩn, thêm nội dung mới hoặc điều chỉnh mốc Giỏi/Khá/Đạt (hệ thống tự động tính lại toàn bộ kết quả liên quan).
+- **Cơ cấu đơn vị & Phân quyền tài khoản:** Quản lý Đại đội/Trung đội; cấp phát và thu hồi tài khoản theo 3 vai trò (**Chỉ huy**, **Cán bộ huấn luyện**, **Người xem**).
+- **Sao lưu & Khôi phục JSON + Nạp dữ liệu mẫu:** Xuất toàn bộ dữ liệu ra tệp `.json` dự phòng và khôi phục sang máy chủ mới chỉ với một thao tác.
+
+### 2.8. Giao diện Sáng / Tối & Nhận diện chính quy
+- **Chuyển đổi chế độ Sáng / Tối ngay trên thanh tiêu đề:** Nút chuyển dạng thanh chọn **`Sáng | Tối`** được bố trí gọn gàng ngay bên dưới khối **Địa chỉ & Số điện thoại** ở góc trên bên phải (và nút rút gọn trên màn hình máy tính bảng/điện thoại).
+- **Chế độ Tối (Dark Mode) tối ưu ban đêm:** Chuyển toàn bộ giao diện, bảng điểm, biểu mẫu, hộp thoại và hệ thống biểu đồ Recharts sang nền tối độ tương phản cao (`#111318` / `#1B1F27`) kết hợp đỏ quân kỳ trầm và điểm nhấn vàng đồng; tự động ghi nhớ lựa chọn theo từng máy (`localStorage`) không bị nháy sáng khi tải lại trang.
+- **Bảo toàn bản in A4:** Khi bấm **In biên bản A4**, hệ thống tự động tách riêng kiểu in nền trắng chữ đen bất kể người dùng đang bật chế độ Sáng hay Tối.
 
 ---
 
-## 3. Yêu cầu hệ thống
+## 3. Yêu cầu hệ thống & Lưu ý triển khai
 
-- **Máy chủ (máy chạy `QuanLyTheLuc-TSQCB.exe`):** Windows 10 hoặc Windows 11 (64-bit), RAM tối thiểu 2 GB, dung lượng trống tối thiểu 200 MB. Không cần cài thêm Node.js, cơ sở dữ liệu hay công cụ bên ngoài.
-- **Các máy trạm truy cập qua LAN/Wi-Fi:** Bất kỳ máy tính Windows/macOS/Linux, điện thoại hoặc máy tính bảng nào có trình duyệt web hiện đại (Microsoft Edge, Google Chrome, Safari) và kết nối chung mạng LAN/Wi-Fi với máy chủ.
+| Thành phần | Yêu cầu tối thiểu |
+| :--- | :--- |
+| **Máy chủ chạy `.exe`** | Windows 10 / Windows 11 (64-bit), RAM ≥ 2 GB, ổ đĩa trống ≥ 200 MB. Không cần cài Node.js hoặc trình quản trị CSDL rời. |
+| **Máy trạm LAN / Wi-Fi** | Bất kỳ PC, Laptop, Máy tính bảng hoặc Điện thoại dùng trình duyệt Edge / Chrome / Safari chung mạng LAN hoặc Wi-Fi nội bộ. |
+| **Cổng mạng nội bộ** | TCP `3000` (có thể đổi bằng biến môi trường `PORT`). |
 
----
-
-## 4. Lưu ý vận hành
-
-- Khi chạy `QuanLyTheLuc-TSQCB.exe` lần đầu trên Windows, nếu xuất hiện cảnh báo **Windows protected your PC (SmartScreen)** do tệp nội bộ chưa ký chứng thư thương mại, bấm **More info** → **Run anyway**.
-- Nếu **Windows Defender Firewall** hiện hộp thoại yêu cầu cấp quyền mạng, hãy tích chọn **Private networks** và bấm **Allow access** để các máy khác trong mạng LAN/Wi-Fi kết nối được qua cổng `3000`.
-- Nên sao lưu định kỳ tệp JSON trong mục **LAN & Quản trị → Sao lưu & Cài đặt** sang USB dự phòng hàng tháng hoặc sau mỗi đợt tổng kiểm tra.
+### Lưu ý khi khởi chạy lần đầu trên Windows
+1. Khuyến nghị đặt tệp `QuanLyTheLuc-TSQCB.exe` trong thư mục riêng có quyền ghi (ví dụ `D:\QuanLyTheLuc\`), tránh đặt trong `C:\Program Files\`.
+2. Nếu Windows SmartScreen hiển thị cảnh báo tệp nội bộ chưa ký chứng thư thương mại, bấm **More info** → **Run anyway**.
+3. Khi Windows Defender Firewall hỏi quyền truy cập mạng, tích chọn **Private networks** → **Allow access** để các máy trong mạng LAN kết nối được.
+4. Dữ liệu được lưu tự động tại thư mục `data\quanluc.db` nằm ngay cạnh tệp `.exe`. Nên sao lưu định kỳ tệp `.json` sang USB sau mỗi đợt kiểm tra lớn.

@@ -162,10 +162,16 @@ function finalizeAndVerifyPe(exePath) {
 }
 
 async function main() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const buildStamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+  const buildId = `v${pkg.version || '1.0.0'}-${buildStamp}`;
+
+  fs.rmSync(DIST_DIR, {recursive: true, force: true});
+  fs.rmSync(BUILD_DIR, {recursive: true, force: true});
   fs.mkdirSync(BUILD_DIR, {recursive: true});
   fs.mkdirSync(RELEASE_DIR, {recursive: true});
 
-  console.log('[1/7] Building production frontend (vite build)...');
+  console.log(`[1/7] Building fresh production frontend (vite build) — ${buildId}...`);
   execFileSync('npx', ['vite', 'build'], {cwd: ROOT, stdio: 'inherit'});
 
   console.log('[2/7] Indexing dist/ assets for embedding inside .exe...');
@@ -193,6 +199,9 @@ async function main() {
     format: 'cjs',
     minify: true,
     external: ['vite', 'node:sqlite', 'node:sea'],
+    define: {
+      __QUANLUC_BUILD_ID__: JSON.stringify(buildId),
+    },
   });
 
   console.log('[4/7] Generating Node.js SEA blob (platform-independent, no V8 code cache)...');
@@ -253,6 +262,21 @@ async function main() {
 
   console.log('[7/7] Finalizing PE32+ CheckSum & verifying executable integrity...');
   const {size} = finalizeAndVerifyPe(FINAL_EXE_PATH);
+
+  // Verify the embedded SEA payload contains this exact buildId & latest frontend bundle
+  const exeBuf = fs.readFileSync(FINAL_EXE_PATH);
+  const indexHtmlContent = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+  const mainJsMatch = indexHtmlContent.match(/\/assets\/index-[^"]+\.js/);
+  if (!exeBuf.includes(Buffer.from(buildId, 'utf8'))) {
+    throw new Error(`Embedded payload missing buildId ${buildId}`);
+  }
+  if (mainJsMatch && !exeBuf.includes(Buffer.from(mainJsMatch[0], 'utf8'))) {
+    throw new Error(`Embedded payload missing latest bundle ${mainJsMatch[0]}`);
+  }
+  console.log(`      Verified embedded Build ID: ${buildId}`);
+  if (mainJsMatch) {
+    console.log(`      Verified embedded Frontend Bundle: ${mainJsMatch[0]}`);
+  }
 
   // Clean up temporary build artifacts to keep workspace lean
   fs.rmSync(BUILD_DIR, {recursive: true, force: true});

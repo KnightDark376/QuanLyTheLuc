@@ -5,6 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import type {Request, Response} from 'express';
 
+declare const __QUANLUC_BUILD_ID__: string | undefined;
+
+const APP_BUILD_ID =
+  typeof __QUANLUC_BUILD_ID__ === 'string'
+    ? __QUANLUC_BUILD_ID__
+    : process.env.QUANLUC_BUILD_ID || 'v1.0.0-local';
+
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -21,6 +28,38 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+const STANDALONE_NETWORK_ONLY_SW = `// TSQCB Standalone Network-Only Service Worker (${APP_BUILD_ID})
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    } catch (_) {}
+    await self.clients.claim();
+    try {
+      const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of windowClients) {
+        try {
+          await client.navigate(client.url);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  })());
+});
+self.addEventListener('fetch', () => {
+  // Always bypass SW cache on local .exe server so updated builds load immediately
+});
+`;
+
+function setNoCacheHeaders(res: Response): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
 
 function resolveWritableDataDir(): string {
   const exeDir = path.dirname(process.execPath);
@@ -45,7 +84,7 @@ function resolveWritableDataDir(): string {
 
 function openDesktopWindow(port: number): void {
   const safePort = Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
-  const targetUrl = `http://localhost:${safePort}`;
+  const targetUrl = `http://localhost:${safePort}/?v=${encodeURIComponent(APP_BUILD_ID)}`;
 
   if (process.platform === 'win32') {
     const candidates = [
@@ -83,16 +122,37 @@ function openDesktopWindow(port: number): void {
   }
 }
 
-function checkExistingInstance(port: number): Promise<boolean> {
+interface ExistingInstanceInfo {
+  running: boolean;
+  buildId: string | null;
+}
+
+function checkExistingInstance(port: number): Promise<ExistingInstanceInfo> {
   return new Promise((resolve) => {
     const req = http.get(`http://127.0.0.1:${port}/api/auth/status`, {timeout: 1500}, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
+      if (res.statusCode !== 200) {
+        res.resume();
+        resolve({running: false, buildId: null});
+        return;
+      }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body) as {buildId?: string};
+          resolve({running: true, buildId: typeof parsed.buildId === 'string' ? parsed.buildId : null});
+        } catch {
+          resolve({running: true, buildId: null});
+        }
+      });
     });
-    req.on('error', () => resolve(false));
+    req.on('error', () => resolve({running: false, buildId: null}));
     req.on('timeout', () => {
       req.destroy();
-      resolve(false);
+      resolve({running: false, buildId: null});
     });
   });
 }
@@ -101,6 +161,7 @@ async function bootStandalone(): Promise<void> {
   const dataDir = resolveWritableDataDir();
   process.env.QUANLUC_STANDALONE = '1';
   process.env.QUANLUC_DATA_DIR = dataDir;
+  process.env.QUANLUC_BUILD_ID = APP_BUILD_ID;
   process.env.NODE_ENV = 'production';
 
   const {app, server, PORT, getLocalLanUrls} = await import('../server.ts');
@@ -131,17 +192,36 @@ async function bootStandalone(): Promise<void> {
         res.status(404).json({error: 'Không tìm thấy endpoint.'});
         return;
       }
+
+      // Always serve cache-clearing network-only Service Worker in standalone .exe mode
+      if (req.path === '/sw.js') {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        setNoCacheHeaders(res);
+        res.send(STANDALONE_NETWORK_ONLY_SW);
+        return;
+      }
+
       const reqPath = req.path === '/' ? '/index.html' : req.path;
       const direct = assetCache.get(reqPath);
       if (direct) {
         const ext = path.extname(reqPath).toLowerCase();
         res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+        if (
+          reqPath === '/index.html' ||
+          reqPath === '/manifest.webmanifest' ||
+          reqPath === '/registerSW.js'
+        ) {
+          setNoCacheHeaders(res);
+        } else if (reqPath.startsWith('/assets/index-')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
         res.send(direct);
         return;
       }
       const indexHtml = assetCache.get('/index.html');
       if (indexHtml) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        setNoCacheHeaders(res);
         res.send(indexHtml);
         return;
       }
@@ -149,14 +229,34 @@ async function bootStandalone(): Promise<void> {
     });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
+    app.get('/sw.js', (_req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      setNoCacheHeaders(res);
+      res.send(STANDALONE_NETWORK_ONLY_SW);
+    });
     app.use((await import('express')).default.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
+      setNoCacheHeaders(res);
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
   // Check if already running on default port
-  if (await checkExistingInstance(PORT)) {
+  const existing = await checkExistingInstance(PORT);
+  if (existing.running) {
+    if (existing.buildId !== APP_BUILD_ID) {
+      console.log('==============================================================');
+      console.log('  CANH BAO: MOT PHIEN BAN KHAC DANG CHAY TREN CONG ' + PORT + '!');
+      console.log('  Phien ban dang chay : ' + (existing.buildId || 'ban cu truoc day'));
+      console.log('  Phien ban vua mo    : ' + APP_BUILD_ID);
+      console.log('--------------------------------------------------------------');
+      console.log('  Vui long DONG CUA SO may chu ban cu truoc,');
+      console.log('  sau do mo lai file QuanLyTheLuc-TSQCB.exe moi nay!');
+      console.log('==============================================================');
+      setTimeout(() => process.exit(1), 8000);
+      return;
+    }
+
     console.log('==============================================================');
     console.log('  TRUONG SI QUAN CONG BINH - QUAN LY THE LUC QUAN NHAN');
     console.log('  Phan mem dang chay san tai http://localhost:' + PORT);
@@ -181,7 +281,7 @@ async function bootStandalone(): Promise<void> {
     console.log('==============================================================');
     console.log('  TRUONG SI QUAN CONG BINH');
     console.log('  KY LUAT - CHINH QUY - TINH NHUE - HIEN DAI');
-    console.log('  PHAN MEM QUAN LY THE LUC QUAN NHAN NOI BO (v1.0.0)');
+    console.log(`  PHAN MEM QUAN LY THE LUC QUAN NHAN NOI BO (${APP_BUILD_ID})`);
     console.log('--------------------------------------------------------------');
     console.log(`  May chu cuc bo : http://localhost:${PORT}`);
     console.log(`  Chia se LAN    : ${lanUrls.join(' | ')}`);

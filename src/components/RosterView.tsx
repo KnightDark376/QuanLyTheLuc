@@ -1,14 +1,18 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   Line,
   LineChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   FileSpreadsheet,
   GitCompareArrows,
@@ -29,9 +33,12 @@ import {
   calculateAge,
   computeUniformYAxis,
   evaluateOverallSoldierGrade,
+  findStandard,
+  formatAverageMeasurementValue,
   formatAxisTickValue,
   formatBirthDate,
   formatMeasurementValue,
+  formatStandardThreshold,
   getExerciseUnitLabel,
 } from '../shared/scoring.ts';
 import type {
@@ -83,16 +90,16 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [platoonFilter, setPlatoonFilter] = useState('all');
   const [healthFilter, setHealthFilter] = useState('all');
 
-  // Detail panel ref so clicking any soldier (even near bottom of table) keeps evaluation visible
-  const detailPanelRef = useRef<HTMLDivElement | null>(null);
+  const standardSets = useMemo(() => data.standardSets || [], [data.standardSets]);
+  const defaultStandardSetId = useMemo(
+    () => standardSets.find((s) => s.isDefault)?.id || standardSets[0]?.id || '',
+    [standardSets]
+  );
+  const [chartStandardSetId, setChartStandardSetId] = useState<string>(defaultStandardSetId);
 
   useEffect(() => {
-    if (!selectedSoldier || !detailPanelRef.current) return;
-    if (window.innerWidth >= 1280) {
-      detailPanelRef.current.scrollTo({top: 0, behavior: 'smooth'});
-    } else {
-      detailPanelRef.current.scrollIntoView({behavior: 'smooth', block: 'start'});
-    }
+    if (!selectedSoldier) return;
+    window.scrollTo({top: 0, behavior: 'smooth'});
   }, [selectedSoldier?.id]);
 
   // Comparison state
@@ -275,7 +282,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
   // Progression & per-exercise chart analysis for currently inspected soldier
   const soldierDetailHistory = useMemo(() => {
-    if (!selectedSoldier) return {sessions: [], progression: null};
+    if (!selectedSoldier) return {sessions: [], progression: null, latestScoredStandardSetId: defaultStandardSetId};
     const chronological = [...data.sessions].sort((a, b) => a.date.localeCompare(b.date));
     const rows = chronological.map((ses) => {
       const sResults = data.results.filter(
@@ -288,6 +295,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
         sResults,
       };
     });
+    const sessionsWithData = rows.filter((x) => x.sResults.length > 0);
+    const latestScoredSession = sessionsWithData[sessionsWithData.length - 1]?.session;
     const progression = analyzeSoldierProgression(
       selectedSoldier,
       data.sessions,
@@ -295,10 +304,29 @@ export const RosterView: React.FC<RosterViewProps> = ({
       data.exercises
     );
     return {
-      sessions: rows.filter((x) => x.sResults.length > 0),
+      sessions: sessionsWithData,
       progression,
+      latestScoredStandardSetId: latestScoredSession?.standardSetId || defaultStandardSetId,
     };
-  }, [data.exercises, data.results, data.sessions, selectedSoldier]);
+  }, [data.exercises, data.results, data.sessions, defaultStandardSetId, selectedSoldier]);
+
+  // Sync chart reference standard set to the selected soldier's latest scored session
+  useEffect(() => {
+    if (selectedSoldier && soldierDetailHistory.latestScoredStandardSetId) {
+      setChartStandardSetId(soldierDetailHistory.latestScoredStandardSetId);
+    }
+  }, [selectedSoldier?.id, soldierDetailHistory.latestScoredStandardSetId]);
+
+  const selectedSoldierIndex = useMemo(
+    () => (selectedSoldier ? filteredSoldiers.findIndex((s) => s.id === selectedSoldier.id) : -1),
+    [filteredSoldiers, selectedSoldier]
+  );
+
+  const canEditSelectedSoldier = selectedSoldier
+    ? isCommander ||
+      (currentUser.role === 'officer' &&
+        (!currentUser.companyId || currentUser.companyId === selectedSoldier.companyId))
+    : false;
 
   const modalPlatoons = useMemo(
     () => platoons.filter((p) => p.parentId === formState.companyId),
@@ -307,12 +335,14 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header & Action Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 className="font-display text-xl font-bold text-[#3A1B12]">
-            Hồ sơ quân nhân theo biên chế
-          </h2>
+      {!selectedSoldier ? (
+        <>
+          {/* Header & Action Bar */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#3A1B12]">
+                Hồ sơ quân nhân theo biên chế
+              </h2>
           <p className="text-xs text-[#6B4E3D] mt-0.5 tabular-nums">
             Hiển thị {filteredSoldiers.length} / {data.soldiers.length} quân nhân
             {compareIds.length === 1
@@ -419,13 +449,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
         </select>
       </div>
 
-      {/* Main Split: Table + Detail Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div
-          className={`${
-            selectedSoldier ? 'xl:col-span-6' : 'xl:col-span-12'
-          } bg-white border border-[#DDD0B1] rounded-lg overflow-hidden`}
-        >
+      {/* Full-Width Roster Table */}
+      <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
           {filteredSoldiers.length === 0 ? (
             <div className="p-10 text-center text-sm text-[#6B4E3D]">
               Không tìm thấy quân nhân nào phù hợp với điều kiện lọc hiện tại.
@@ -449,7 +474,6 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 </thead>
                 <tbody className="divide-y divide-[#EDE4CE] text-sm">
                   {filteredSoldiers.map((s) => {
-                    const isSelected = selectedSoldier?.id === s.id;
                     const isCheckedForCompare = compareIds.includes(s.id);
                     const sResults = latestSession
                       ? data.results.filter((r) => r.sessionId === latestSession.id && r.soldierId === s.id)
@@ -464,9 +488,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <tr
                         key={s.id}
                         onClick={() => onSelectSoldier(s)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#F5E5DC]' : 'hover:bg-[#F4ECD8]'
-                        }`}
+                        className="cursor-pointer transition-colors hover:bg-[#F4ECD8]"
                       >
                         <td
                           className="py-2.5 px-3 text-center"
@@ -548,83 +570,136 @@ export const RosterView: React.FC<RosterViewProps> = ({
             </div>
           )}
         </div>
+        </>
+      ) : (
+        /* Full-Panel Soldier Evaluation View */
+        <div className="space-y-5">
+          {/* Top Navigation Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#DDD0B1] rounded-lg px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSelectSoldier(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-[#3A1B12] bg-[#FBF6E8] hover:bg-[#F4ECD8] border border-[#C9B37E] rounded transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#7C1D1B]" />
+                Quay lại danh sách quân nhân
+              </button>
 
-        {/* Soldier Detail Inspector with Per-Exercise Charts & Progression Commentary */}
-        {selectedSoldier && (
-          <div
-            ref={detailPanelRef}
-            className="xl:col-span-6 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto scroll-mt-20 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-5 shadow-xs"
-          >
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#EDE4CE]">
+              {selectedSoldierIndex >= 0 && filteredSoldiers.length > 1 && (
+                <div className="inline-flex items-center border border-[#DDD0B1] rounded bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={selectedSoldierIndex <= 0}
+                    onClick={() => onSelectSoldier(filteredSoldiers[selectedSoldierIndex - 1])}
+                    title="Quân nhân trước"
+                    className="px-2 py-1.5 text-[#6B4E3D] hover:bg-[#F4ECD8] disabled:opacity-35 disabled:hover:bg-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-2.5 text-xs font-mono tabular-nums text-[#6B4E3D] border-x border-[#EDE4CE]">
+                    {selectedSoldierIndex + 1} / {filteredSoldiers.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={selectedSoldierIndex >= filteredSoldiers.length - 1}
+                    onClick={() => onSelectSoldier(filteredSoldiers[selectedSoldierIndex + 1])}
+                    title="Quân nhân tiếp theo"
+                    className="px-2 py-1.5 text-[#6B4E3D] hover:bg-[#F4ECD8] disabled:opacity-35 disabled:hover:bg-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleCompareSelection(selectedSoldier.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border transition-colors cursor-pointer ${
+                  compareIds.includes(selectedSoldier.id)
+                    ? 'bg-[#7C1D1B] text-white border-[#7C1D1B]'
+                    : 'text-[#3A1B12] bg-[#FBF6E8] border-[#C9B37E] hover:bg-[#F4ECD8]'
+                }`}
+              >
+                <GitCompareArrows className="w-3.5 h-3.5" />
+                {compareIds.includes(selectedSoldier.id) ? 'Đã chọn so sánh' : 'Chọn so sánh'}
+              </button>
+
+              {compareIds.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleOpenCompare}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#7C1D1B] text-[#7C1D1B] hover:bg-[#FEF2F2] rounded transition-colors cursor-pointer"
+                >
+                  So sánh ({compareIds.length})
+                </button>
+              )}
+
+              {canEditSelectedSoldier && (
+                <button
+                  type="button"
+                  onClick={() => openEditModal(selectedSoldier)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#DDD0B1] hover:bg-[#F4ECD8] text-[#3A1B12] rounded transition-colors cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-[#7C1D1B]" />
+                  Sửa hồ sơ
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Main Full-Width Detail Evaluation Container */}
+          <div className="bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-6">
+            {/* Soldier Profile Header + Key Strip */}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#EDE4CE]">
               <div>
                 <p className="text-xs font-mono text-[#6B4E3D]">
                   {selectedSoldier.code} · {selectedSoldier.gender === 'nu' ? 'Nữ' : 'Nam'} ·{' '}
                   {calculateAge(selectedSoldier.birthYear)} tuổi
                 </p>
-                <h3 className="mt-1 font-display text-lg font-bold text-[#3A1B12]">
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#3A1B12]">
                   {selectedSoldier.rank} {selectedSoldier.fullName}
-                </h3>
-                <p className="text-xs text-[#6B4E3D] mt-0.5">
+                </h2>
+                <p className="text-sm text-[#6B4E3D] mt-0.5">
                   {selectedSoldier.position || 'Quân nhân'} · {unitMap.get(selectedSoldier.companyId)}
                   {selectedSoldier.platoonId ? ` / ${unitMap.get(selectedSoldier.platoonId)}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => toggleCompareSelection(selectedSoldier.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded border transition-colors cursor-pointer ${
-                    compareIds.includes(selectedSoldier.id)
-                      ? 'bg-[#7C1D1B] text-white border-[#7C1D1B]'
-                      : 'text-[#3A1B12] bg-[#FBF6E8] border-[#C9B37E] hover:bg-[#F4ECD8]'
-                  }`}
-                >
-                  <GitCompareArrows className="w-3.5 h-3.5" />
-                  {compareIds.includes(selectedSoldier.id) ? 'Đã chọn so sánh' : 'Chọn so sánh'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectSoldier(null)}
-                  className="p-1.5 text-[#6B4E3D] hover:text-[#3A1B12] rounded hover:bg-[#EDE2C6] cursor-pointer"
-                  aria-label="Đóng chi tiết"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
 
-            {/* Key Info Strip (No BMI) */}
-            <div className="grid grid-cols-3 gap-3 text-center py-2 border-b border-[#EDE4CE]">
-              <div>
-                <p className="text-xs text-[#6B4E3D]">Ngày sinh</p>
-                <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
-                  {formatBirthDate(selectedSoldier.birthDate, selectedSoldier.birthYear)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#6B4E3D]">Thể hình</p>
-                <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
-                  {selectedSoldier.heightCm || '—'}cm / {selectedSoldier.weightKg || '—'}kg
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-[#6B4E3D]">Sức khỏe</p>
-                <p
-                  className={`text-sm font-semibold mt-0.5 ${
-                    selectedSoldier.healthCategory === 'tam_mien'
-                      ? 'text-[#B91C1C]'
-                      : selectedSoldier.healthCategory === 'loai_1'
-                        ? 'text-[#1F6B3B]'
-                        : 'text-[#9A6700]'
-                  }`}
-                >
-                  {HEALTH_CATEGORY_LABELS[selectedSoldier.healthCategory]}
-                </p>
+              <div className="grid grid-cols-3 gap-4 sm:gap-6 bg-[#FFFDF8] border border-[#EDE4CE] rounded-lg px-5 py-3 text-center">
+                <div>
+                  <p className="text-xs text-[#6B4E3D]">Ngày sinh</p>
+                  <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
+                    {formatBirthDate(selectedSoldier.birthDate, selectedSoldier.birthYear)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#6B4E3D]">Thể hình</p>
+                  <p className="font-mono tabular-nums text-sm font-semibold text-[#3A1B12] mt-0.5">
+                    {selectedSoldier.heightCm || '—'}cm / {selectedSoldier.weightKg || '—'}kg
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#6B4E3D]">Sức khỏe</p>
+                  <p
+                    className={`text-sm font-semibold mt-0.5 ${
+                      selectedSoldier.healthCategory === 'tam_mien'
+                        ? 'text-[#B91C1C]'
+                        : selectedSoldier.healthCategory === 'loai_1'
+                          ? 'text-[#1F6B3B]'
+                          : 'text-[#9A6700]'
+                    }`}
+                  >
+                    {HEALTH_CATEGORY_LABELS[selectedSoldier.healthCategory]}
+                  </p>
+                </div>
               </div>
             </div>
 
             {selectedSoldier.healthNote && (
-              <div className="text-xs text-[#6B4E3D] bg-[#FFFDF8] border border-[#EDE4CE] rounded px-3 py-2">
+              <div className="text-xs text-[#6B4E3D] bg-[#FFFDF8] border border-[#EDE4CE] rounded px-3.5 py-2.5">
                 <span className="font-semibold text-[#3A1B12]">Ghi chú sức khỏe: </span>
                 {selectedSoldier.healthNote}
               </div>
@@ -641,7 +716,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       : 'bg-[#FBF6E8] border-[#DDD0B1]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {soldierDetailHistory.progression.overallTrend === 'improved' ? (
                       <TrendingUp className="w-4 h-4 text-[#1F6B3B]" />
@@ -651,11 +726,11 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <Minus className="w-4 h-4 text-[#9A6700]" />
                     )}
                     <h4 className="text-xs font-bold uppercase tracking-wide text-[#3A1B12]">
-                      Đánh giá tiến bộ & Nhận xét huấn luyện
+                      Đánh giá tiến bộ & Nhận xét huấn luyện tổng quát
                     </h4>
                   </div>
                   <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded border ${
+                    className={`text-xs font-semibold px-2.5 py-0.5 rounded border ${
                       soldierDetailHistory.progression.overallTrend === 'improved'
                         ? 'text-[#1F6B3B] bg-white border-[#86EFAC]'
                         : soldierDetailHistory.progression.overallTrend === 'declined'
@@ -667,12 +742,12 @@ export const RosterView: React.FC<RosterViewProps> = ({
                   </span>
                 </div>
 
-                <p className="text-xs text-[#3A1B12] leading-relaxed">
+                <p className="text-sm text-[#3A1B12] leading-relaxed">
                   {soldierDetailHistory.progression.commentary}
                 </p>
 
                 {soldierDetailHistory.progression.highlights.length > 0 && (
-                  <ul className="space-y-1 pt-1 border-t border-black/10 text-xs text-[#4A2F24]">
+                  <ul className="space-y-1 pt-1.5 border-t border-black/10 text-xs text-[#4A2F24]">
                     {soldierDetailHistory.progression.highlights.map((h, i) => (
                       <li key={i} className="flex items-start gap-1.5">
                         <span className="text-[#7C1D1B] font-bold">•</span>
@@ -684,38 +759,111 @@ export const RosterView: React.FC<RosterViewProps> = ({
               </div>
             )}
 
-            {/* Dedicated Chart Per Exercise */}
+            {/* Dedicated Chart Per Exercise with Threshold Reference Lines & Unit Average */}
             {soldierDetailHistory.progression &&
               soldierDetailHistory.progression.exerciseProgressions.length > 0 && (
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-[#3A1B12] uppercase tracking-wide">
-                    Biểu đồ thành tích theo từng môn ({soldierDetailHistory.progression.exerciseProgressions.length} nội dung)
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-3.5">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-[#3A1B12] uppercase tracking-wide">
+                        Biểu đồ thành tích theo từng môn ({soldierDetailHistory.progression.exerciseProgressions.length} nội dung)
+                      </h4>
+                      <p className="text-xs text-[#6B4E3D] mt-0.5">
+                        Đối chiếu diễn biến thành tích cá nhân với trung bình toàn đơn vị và các mốc Đạt / Khá / Giỏi.
+                      </p>
+                    </div>
+
+                    {standardSets.length > 0 && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label
+                          htmlFor="chart-standard-set"
+                          className="text-xs font-medium text-[#6B4E3D] whitespace-nowrap"
+                        >
+                          Mốc chuẩn hiển thị:
+                        </label>
+                        <select
+                          id="chart-standard-set"
+                          value={chartStandardSetId}
+                          onChange={(e) => setChartStandardSetId(e.target.value)}
+                          className="px-2.5 py-1.5 text-xs bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+                        >
+                          {standardSets.map((set) => (
+                            <option key={set.id} value={set.id}>
+                              {set.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Shared Chart Legend */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3.5 py-2 bg-[#FBF6E8] border border-[#EDE4CE] rounded-lg text-xs text-[#4A2F24]">
+                    <span className="inline-flex items-center gap-2 font-medium text-[#3A1B12]">
+                      <span className="inline-block w-5 h-0.5 bg-[#7C1D1B]" />
+                      Quân nhân
+                    </span>
+                    <span className="inline-flex items-center gap-2 font-medium text-[#334155]">
+                      <span className="inline-block w-5 border-t-2 border-dashed border-[#475569]" />
+                      TB toàn đơn vị
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-[#15803D] font-medium">
+                      <span className="inline-block w-5 border-t border-dotted border-[#15803D]" />
+                      Mốc Giỏi (G)
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-[#1D5B8C] font-medium">
+                      <span className="inline-block w-5 border-t border-dotted border-[#1D5B8C]" />
+                      Mốc Khá (K)
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-[#B45309] font-medium">
+                      <span className="inline-block w-5 border-t border-dotted border-[#B45309]" />
+                      Mốc Đạt (Đ)
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {soldierDetailHistory.progression.exerciseProgressions.map((prog) => {
-                      const strokeColor =
-                        prog.trend === 'improved'
-                          ? '#1F6B3B'
-                          : prog.trend === 'declined'
-                            ? '#B91C1C'
-                            : '#7C1D1B';
-                      const yAxis = computeUniformYAxis(
-                        prog.points.map((pt) => pt.rawValue),
-                        prog.exercise.unit,
-                        {startAtZero: false, maxIntervals: 4}
-                      );
+                      const std =
+                        prog.exercise.direction !== 'pass_fail'
+                          ? findStandard(data.standards, prog.exercise.id, chartStandardSetId)
+                          : undefined;
+
+                      const yValues: number[] = [];
+                      for (const pt of prog.points) {
+                        yValues.push(pt.rawValue);
+                        if (pt.unitAvgRawValue !== null) {
+                          yValues.push(pt.unitAvgRawValue);
+                        }
+                      }
+                      if (std) {
+                        yValues.push(std.gioiThreshold, std.khaThreshold, std.datThreshold);
+                      }
+
+                      const yAxis = computeUniformYAxis(yValues, prog.exercise.unit, {
+                        startAtZero: false,
+                        maxIntervals: 5,
+                      });
+                      const needsAttention =
+                        prog.latestGrade === 'khong_dat' || prog.trend === 'declined';
+                      const isStrong = prog.latestGrade === 'gioi' && prog.trend !== 'declined';
+
                       return (
                         <div
                           key={prog.exercise.id}
-                          className="border border-[#EDE4CE] bg-[#FFFDF8] rounded-lg p-3 space-y-2"
+                          className="border border-[#DDD0B1] bg-[#FFFDF8] rounded-lg p-4 flex flex-col gap-2.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-[#3A1B12] truncate">
-                                {prog.exercise.name}
-                              </p>
-                              <p className="text-[11px] text-[#6B4E3D]">
-                                ĐVT: {getExerciseUnitLabel(prog.exercise)} · Gần nhất:{' '}
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-bold text-[#3A1B12] truncate">
+                                  {prog.exercise.name}
+                                </p>
+                                <span className="text-[11px] text-[#856A56] shrink-0">
+                                  ({prog.exercise.category})
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#6B4E3D] mt-0.5">
+                                Gần nhất:{' '}
                                 <span className="font-mono font-semibold text-[#3A1B12]">
                                   {prog.latestDisplay}
                                 </span>{' '}
@@ -723,12 +871,18 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                 <span className={GRADE_TEXT_COLORS[prog.latestGrade]}>
                                   {GRADE_LABELS[prog.latestGrade]}
                                 </span>
-                                )
+                                ) · TB đơn vị:{' '}
+                                <span className="font-mono font-semibold text-[#334155]">
+                                  {prog.latestUnitAvgDisplay}
+                                </span>
                               </p>
                             </div>
+                            <span className="text-[11px] font-mono text-[#6B4E3D] shrink-0">
+                              ĐVT: {getExerciseUnitLabel(prog.exercise)}
+                            </span>
                           </div>
 
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-xs">
                             <span
                               className={`font-medium ${
                                 prog.trend === 'improved'
@@ -745,21 +899,21 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                   : prog.deltaLabel}
                             </span>
                             {prog.exercise.direction === 'lower_better' && (
-                              <span className="text-[10px] text-[#856A56]">thấp hơn tốt hơn</span>
+                              <span className="text-[11px] text-[#856A56]">thấp hơn tốt hơn</span>
                             )}
                           </div>
 
-                          <div className="h-36 w-full">
+                          <div className="h-52 w-full">
                             <ResponsiveContainer width="100%" height="100%">
                               <LineChart
                                 data={prog.points}
-                                margin={{top: 8, right: 14, left: 2, bottom: 2}}
+                                margin={{top: 12, right: 66, left: 4, bottom: 4}}
                               >
                                 <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" />
                                 <XAxis
                                   dataKey="dateLabel"
-                                  tick={{fontSize: 10, fill: '#6B4E3D'}}
-                                  padding={{left: 16, right: 16}}
+                                  tick={{fontSize: 11, fill: '#6B4E3D'}}
+                                  padding={{left: 18, right: 18}}
                                   interval={0}
                                 />
                                 <YAxis
@@ -771,18 +925,39 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                     prog.exercise.unit !== 'lan' &&
                                     prog.exercise.unit !== 'dat_khong_dat'
                                   }
-                                  tick={{fontSize: 10, fill: '#6B4E3D'}}
-                                  width={50}
+                                  tick={{fontSize: 11, fill: '#6B4E3D'}}
+                                  width={52}
                                   tickFormatter={(v) =>
                                     formatAxisTickValue(Number(v), prog.exercise.unit, yAxis.step)
                                   }
                                 />
                                 <Tooltip
-                                  contentStyle={{fontSize: '11px', borderRadius: '6px'}}
-                                  formatter={(value) => [
-                                    formatMeasurementValue(Number(value), prog.exercise.unit),
-                                    prog.exercise.name,
-                                  ]}
+                                  contentStyle={{
+                                    fontSize: '12px',
+                                    borderRadius: '6px',
+                                    borderColor: '#DDD0B1',
+                                  }}
+                                  formatter={(value, name, item) => {
+                                    if (item?.dataKey === 'unitAvgRawValue') {
+                                      return [
+                                        formatAverageMeasurementValue(
+                                          Number(value),
+                                          prog.exercise.unit
+                                        ),
+                                        'TB toàn đơn vị',
+                                      ];
+                                    }
+                                    const pt = item?.payload as
+                                      | {grade?: GradeLevel}
+                                      | undefined;
+                                    const gradeText = pt?.grade
+                                      ? ` (${GRADE_LABELS[pt.grade]})`
+                                      : '';
+                                    return [
+                                      `${formatMeasurementValue(Number(value), prog.exercise.unit)}${gradeText}`,
+                                      String(name || prog.exercise.name),
+                                    ];
+                                  }}
                                   labelFormatter={(_label, payload) => {
                                     const pt = payload?.[0]?.payload as
                                       | {sessionTitle?: string; date?: string}
@@ -790,17 +965,109 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                     return pt ? `${pt.sessionTitle} (${pt.date})` : String(_label);
                                   }}
                                 />
+
+                                {/* Standard Threshold Reference Lines (Giỏi / Khá / Đạt) */}
+                                {std && (
+                                  <>
+                                    <ReferenceLine
+                                      y={std.gioiThreshold}
+                                      stroke="#15803D"
+                                      strokeDasharray="3 3"
+                                      strokeWidth={1.25}
+                                      label={{
+                                        value: `G ${formatStandardThreshold(std.gioiThreshold, prog.exercise.unit)}`,
+                                        position: 'right',
+                                        fill: '#15803D',
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                      }}
+                                    />
+                                    <ReferenceLine
+                                      y={std.khaThreshold}
+                                      stroke="#1D5B8C"
+                                      strokeDasharray="3 3"
+                                      strokeWidth={1.25}
+                                      label={{
+                                        value: `K ${formatStandardThreshold(std.khaThreshold, prog.exercise.unit)}`,
+                                        position: 'right',
+                                        fill: '#1D5B8C',
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                      }}
+                                    />
+                                    <ReferenceLine
+                                      y={std.datThreshold}
+                                      stroke="#B45309"
+                                      strokeDasharray="3 3"
+                                      strokeWidth={1.25}
+                                      label={{
+                                        value: `Đ ${formatStandardThreshold(std.datThreshold, prog.exercise.unit)}`,
+                                        position: 'right',
+                                        fill: '#B45309',
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                      }}
+                                    />
+                                  </>
+                                )}
+
+                                {/* Unit Average Line */}
+                                <Line
+                                  type="linear"
+                                  dataKey="unitAvgRawValue"
+                                  name="TB toàn đơn vị"
+                                  stroke="#475569"
+                                  strokeWidth={1.75}
+                                  strokeDasharray="5 3"
+                                  dot={{
+                                    r: 3,
+                                    fill: '#FFFFFF',
+                                    stroke: '#475569',
+                                    strokeWidth: 1.5,
+                                  }}
+                                  activeDot={{r: 4.5, fill: '#475569'}}
+                                  connectNulls
+                                  isAnimationActive={false}
+                                />
+
+                                {/* Soldier Score Line */}
                                 <Line
                                   type="linear"
                                   dataKey="rawValue"
-                                  stroke={strokeColor}
-                                  strokeWidth={2}
-                                  dot={{r: 3.5, fill: strokeColor}}
-                                  activeDot={{r: 5}}
+                                  name="Quân nhân"
+                                  stroke="#7C1D1B"
+                                  strokeWidth={2.5}
+                                  dot={{
+                                    r: 4,
+                                    fill: '#7C1D1B',
+                                    stroke: '#FFFFFF',
+                                    strokeWidth: 1.5,
+                                  }}
+                                  activeDot={{r: 6, fill: '#7C1D1B'}}
                                   isAnimationActive={false}
                                 />
                               </LineChart>
                             </ResponsiveContainer>
+                          </div>
+
+                          {/* Per-Exercise Commentary & Recommended Action */}
+                          <div className="pt-2.5 border-t border-[#EDE4CE] space-y-2 text-xs leading-relaxed">
+                            <p className="text-[#4A2F24]">
+                              <span className="font-semibold text-[#3A1B12]">Nhận xét: </span>
+                              {prog.commentary}
+                            </p>
+                            <div
+                              className={`rounded border px-2.5 py-2 ${
+                                needsAttention
+                                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]'
+                                  : isStrong
+                                    ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#14532D]'
+                                    : 'bg-[#FBF6E8] border-[#E6D9B8] text-[#4A2F24]'
+                              }`}
+                            >
+                              <span className="font-semibold">Biện pháp đề xuất: </span>
+                              {prog.recommendedAction}
+                            </div>
                           </div>
                         </div>
                       );
@@ -811,24 +1078,25 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
             {/* Session-by-Session History */}
             <div>
-              <h4 className="text-xs font-bold text-[#3A1B12] uppercase tracking-wide mb-2">
+              <h4 className="text-xs font-bold text-[#3A1B12] uppercase tracking-wide mb-3">
                 Lịch sử kết quả các đợt kiểm tra
               </h4>
               {soldierDetailHistory.sessions.length === 0 ? (
                 <p className="text-xs text-[#6B4E3D]">Chưa có kết quả kiểm tra nào được ghi nhận.</p>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {[...soldierDetailHistory.sessions].reverse().map(({session, overall, sResults}) => (
-                    <div key={session.id} className="border border-[#EDE4CE] rounded p-3">
-                      <div className="flex items-center justify-between text-xs mb-2">
+                    <div key={session.id} className="border border-[#EDE4CE] rounded-lg p-3.5 bg-[#FFFDF8]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5 pb-2 border-b border-[#EDE4CE]">
                         <span className="font-semibold text-[#3A1B12]">
-                          {session.title} <span className="font-mono text-[#6B4E3D] font-normal">({session.date})</span>
+                          {session.title}{' '}
+                          <span className="font-mono text-[#6B4E3D] font-normal">({session.date})</span>
                         </span>
                         <span className={GRADE_TEXT_COLORS[overall.grade]}>
-                          {GRADE_LABELS[overall.grade]}
+                          Xếp loại chung: {GRADE_LABELS[overall.grade]}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
                         {sResults.map((r) => {
                           const ex = data.exercises.find((e) => e.id === r.exerciseId);
                           return (
@@ -850,8 +1118,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
               )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Add / Edit Soldier Modal */}
       {modalOpen && (

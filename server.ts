@@ -236,6 +236,7 @@ app.get('/api/auth/status', (_req, res) => {
     needsSetup: !hasCommanderAccount(),
     unitName: settings.unitName,
     parentUnitName: settings.parentUnitName,
+    buildId: process.env.QUANLUC_BUILD_ID || 'dev',
   });
 });
 
@@ -779,7 +780,7 @@ app.post('/api/results/batch', requireAuth, requireRoles('commander', 'officer')
 
       const isExempt = Boolean(entry.isExempt);
       const inputStr = String(entry.inputValue ?? '').trim();
-      const rawVal = isExempt ? null : parseMeasurementInput(inputStr, exercise.unit);
+      const rawVal = isExempt ? null : parseMeasurementInput(inputStr, exercise.unit, exercise.unitLabel);
       const ageGroup = getAgeGroup(soldier.birthYear);
       const std = findStandard(standards, exercise.id, sessionStandardSetId);
       const grade = evaluateExerciseGrade(rawVal, exercise, std, isExempt, ageGroup);

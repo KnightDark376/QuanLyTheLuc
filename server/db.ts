@@ -703,17 +703,31 @@ export function hasCommanderAccount(): boolean {
   return row.cnt > 0;
 }
 
-export function seedSampleBattalionData(actorName: string): void {
+export function seedSampleBattalionData(actorName: string, force = false): void {
   const existingUnits = db.prepare('SELECT COUNT(*) as cnt FROM units').get() as {cnt: number};
-  if (existingUnits.cnt > 0) return;
+  if (!force && existingUnits.cnt > 0) return;
+
+  ensureDefaultExercisesAndStandards();
 
   const now = new Date().toISOString();
 
   db.exec('BEGIN');
   try {
-    const insertUnit = db.prepare(`
+    if (force) {
+      db.exec('DELETE FROM results;');
+      db.exec('DELETE FROM health_logs;');
+      db.exec('DELETE FROM sessions;');
+    }
+
+    const upsertUnit = db.prepare(`
       INSERT INTO units (id, name, code, type, parent_id, commander_name)
       VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        code = excluded.code,
+        type = excluded.type,
+        parent_id = excluded.parent_id,
+        commander_name = excluded.commander_name
     `);
 
     // 3 Companies + 6 Platoons
@@ -729,15 +743,34 @@ export function seedSampleBattalionData(actorName: string): void {
       ['u_c3_b2', 'Trung đội Cối 82', 'C3-B2', 'platoon', 'u_c3', 'Thiếu úy Ngô Văn Thành'],
     ];
 
-    for (const u of unitsData) insertUnit.run(...u);
+    for (const u of unitsData) upsertUnit.run(...u);
 
-    const insertSoldier = db.prepare(`
+    const upsertSoldier = db.prepare(`
       INSERT INTO soldiers (
         id, code, full_name, rank, position, birth_year, birth_date, gender,
         company_id, platoon_id, height_cm, weight_kg,
         health_category, exempt_exercise_ids, health_note, active, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        code = excluded.code,
+        full_name = excluded.full_name,
+        rank = excluded.rank,
+        position = excluded.position,
+        birth_year = excluded.birth_year,
+        birth_date = excluded.birth_date,
+        gender = excluded.gender,
+        company_id = excluded.company_id,
+        platoon_id = excluded.platoon_id,
+        height_cm = excluded.height_cm,
+        weight_kg = excluded.weight_kg,
+        health_category = excluded.health_category,
+        exempt_exercise_ids = excluded.exempt_exercise_ids,
+        health_note = excluded.health_note,
+        active = 1,
+        updated_at = excluded.updated_at
     `);
+
+    const allCoreExIds = UNIFIED_EXERCISES.map((e) => e.id);
 
     const soldiersSeed: Array<[string, string, string, string, string, number, string, string, string, number, number, string, string[], string]> = [
       ['s_01', 'QN-101', 'Nguyễn Văn Hùng', 'Đại úy', 'Đại đội trưởng', 1989, 'nam', 'u_c1', 'u_c1_b1', 172, 68, 'loai_1', [], 'Thể lực ổn định'],
@@ -745,61 +778,150 @@ export function seedSampleBattalionData(actorName: string): void {
       ['s_03', 'QN-103', 'Lê Hoàng Nam', 'Trung sĩ', 'Tiểu đội trưởng', 2002, 'nam', 'u_c1', 'u_c1_b1', 170, 64, 'loai_1', [], ''],
       ['s_04', 'QN-104', 'Trần Quốc Bảo', 'Hạ sĩ', 'Chiến sĩ', 2004, 'nam', 'u_c1', 'u_c1_b1', 169, 62, 'loai_1', [], ''],
       ['s_05', 'QN-105', 'Đỗ Minh Quân', 'Thiếu úy', 'Trung đội trưởng', 1998, 'nam', 'u_c1', 'u_c1_b2', 174, 69, 'loai_1', [], ''],
-      ['s_06', 'QN-106', 'Vũ Tiến Đạt', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c1', 'u_c1_b2', 168, 60, 'loai_1', [], ''],
-      ['s_07', 'QN-107', 'Nguyễn Đức Anh', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c1', 'u_c1_b2', 171, 66, 'loai_2', ['ex_3000m'], 'Căng cơ bắp chân nhẹ, theo dõi 2 tuần'],
+      ['s_06', 'QN-106', 'Vũ Tiến Đạt', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c1', 'u_c1_b2', 168, 60, 'loai_1', [], 'Cần theo dõi phong độ chạy bền'],
+      ['s_07', 'QN-107', 'Nguyễn Đức Anh', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c1', 'u_c1_b2', 171, 66, 'loai_2', ['ex_3000m', 'ex_3000m_thuong'], 'Căng cơ bắp chân nhẹ, tạm miễn nhóm Sức bền 3000m'],
       ['s_08', 'QN-108', 'Hoàng Văn Long', 'Trung sĩ', 'Khẩu đội trưởng', 2001, 'nam', 'u_c1', 'u_c1_b2', 173, 67, 'loai_1', [], ''],
 
       ['s_09', 'QN-201', 'Trần Quang Minh', 'Thượng úy', 'Đại đội trưởng', 1992, 'nam', 'u_c2', 'u_c2_b1', 173, 71, 'loai_1', [], ''],
       ['s_10', 'QN-202', 'Hoàng Hải Nam', 'Trung úy', 'Trung đội trưởng', 1996, 'nam', 'u_c2', 'u_c2_b1', 176, 72, 'loai_1', [], ''],
       ['s_11', 'QN-203', 'Đặng Công Vinh', 'Hạ sĩ', 'Tiểu đội trưởng', 2003, 'nam', 'u_c2', 'u_c2_b1', 170, 65, 'loai_1', [], ''],
-      ['s_12', 'QN-204', 'Phan Thanh Tùng', 'Binh nhất', 'Chiến sĩ', 2004, 'nam', 'u_c2', 'u_c2_b1', 167, 59, 'loai_1', [], 'Cần kèm chạy bền 3000m'],
+      ['s_12', 'QN-204', 'Phan Thanh Tùng', 'Binh nhất', 'Chiến sĩ', 2004, 'nam', 'u_c2', 'u_c2_b1', 167, 59, 'loai_1', [], 'Cần rèn luyện bổ trợ Sức bền & Xà đơn'],
       ['s_13', 'QN-205', 'Vũ Đình Khánh', 'Thiếu úy', 'Trung đội trưởng', 1997, 'nam', 'u_c2', 'u_c2_b2', 171, 66, 'loai_1', [], ''],
-      ['s_14', 'QN-206', 'Lương Văn Hải', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c2', 'u_c2_b2', 172, 64, 'loai_1', [], ''],
+      ['s_14', 'QN-206', 'Lương Văn Hải', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c2', 'u_c2_b2', 172, 64, 'loai_1', [], 'Phong độ giảm nhẹ trong tháng 12'],
       ['s_15', 'QN-207', 'Nguyễn Thị Mai', 'Thượng úy QNCN', 'Y sĩ đơn vị', 1993, 'nu', 'u_c2', 'u_c2_b2', 162, 54, 'loai_1', [], ''],
-      ['s_16', 'QN-208', 'Bùi Minh Hiếu', 'Hạ sĩ', 'Chiến sĩ', 2004, 'nam', 'u_c2', 'u_c2_b2', 169, 63, 'tam_mien', ['ex_100m', 'ex_3000m', 'ex_xadon', 'ex_boi'], 'Chấn thương dây chằng cổ chân trái đang phục hồi'],
+      ['s_16', 'QN-208', 'Bùi Minh Hiếu', 'Hạ sĩ', 'Chiến sĩ', 2004, 'nam', 'u_c2', 'u_c2_b2', 169, 63, 'tam_mien', allCoreExIds, 'Chấn thương dây chằng cổ chân trái đang phục hồi'],
 
-      ['s_17', 'QN-301', 'Lê Đức Thắng', 'Đại úy', 'Đại đội trưởng', 1984, 'nam', 'u_c3', 'u_c3_b1', 171, 70, 'loai_1', [], 'Nhóm tuổi 41-45'],
+      ['s_17', 'QN-301', 'Lê Đức Thắng', 'Đại úy', 'Đại đội trưởng', 1984, 'nam', 'u_c3', 'u_c3_b1', 171, 70, 'loai_1', [], 'Kinh nghiệm rèn luyện đều'],
       ['s_18', 'QN-302', 'Bùi Quốc Anh', 'Trung úy', 'Trung đội trưởng', 1995, 'nam', 'u_c3', 'u_c3_b1', 175, 73, 'loai_1', [], ''],
       ['s_19', 'QN-303', 'Tạ Văn Cường', 'Trung sĩ', 'Khẩu đội trưởng', 2002, 'nam', 'u_c3', 'u_c3_b1', 174, 71, 'loai_1', [], ''],
       ['s_20', 'QN-304', 'Mai Xuân Trường', 'Binh nhất', 'Pháo thủ', 2004, 'nam', 'u_c3', 'u_c3_b1', 172, 67, 'loai_1', [], ''],
       ['s_21', 'QN-305', 'Ngô Văn Thành', 'Thiếu úy', 'Trung đội trưởng', 1999, 'nam', 'u_c3', 'u_c3_b2', 173, 68, 'loai_1', [], ''],
-      ['s_22', 'QN-306', 'Đinh Quang Huy', 'Hạ sĩ', 'Pháo thủ', 2003, 'nam', 'u_c3', 'u_c3_b2', 170, 65, 'loai_1', [], ''],
-      ['s_23', 'QN-307', 'Trịnh Văn Kiên', 'Thiếu tá QNCN', 'Nhân viên kỹ thuật', 1980, 'nam', 'u_c3', 'u_c3_b2', 168, 66, 'loai_2', [], 'Trên 45 tuổi — rèn luyện duy trì sức khỏe'],
-      ['s_24', 'QN-308', 'Phùng Đức Mạnh', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c3', 'u_c3_b2', 171, 63, 'loai_1', [], ''],
+      ['s_22', 'QN-306', 'Đinh Quang Huy', 'Hạ sĩ', 'Pháo thủ', 2003, 'nam', 'u_c3', 'u_c3_b2', 170, 65, 'loai_1', [], 'Cần củng cố sức mạnh & vượt vật cản'],
+      ['s_23', 'QN-307', 'Trịnh Văn Kiên', 'Thiếu tá QNCN', 'Nhân viên kỹ thuật', 1980, 'nam', 'u_c3', 'u_c3_b2', 168, 66, 'loai_2', [], 'Rèn luyện duy trì sức khỏe'],
+      ['s_24', 'QN-308', 'Phùng Đức Mạnh', 'Binh nhất', 'Chiến sĩ', 2005, 'nam', 'u_c3', 'u_c3_b2', 171, 63, 'loai_1', [], 'Tiến bộ vượt bậc qua các đợt kiểm tra'],
     ];
 
     soldiersSeed.forEach((s, idx) => {
       const month = String(((idx * 3 + 2) % 12) + 1).padStart(2, '0');
       const day = String(((idx * 7 + 5) % 27) + 1).padStart(2, '0');
       const birthDate = `${s[5]}-${month}-${day}`;
-      insertSoldier.run(
+      upsertSoldier.run(
         s[0], s[1], s[2], s[3], s[4], s[5], birthDate, s[6],
         s[7], s[8], s[9], s[10], s[11], JSON.stringify(s[12]), s[13], now, now
       );
     });
 
-    // 3 Sessions (2 completed for progression chart + 1 upcoming scheduled)
+    // Resolve available standard set IDs safely
+    const allSets = getAllStandardSets();
+    const setIds = new Set(allSets.map((s) => s.id));
     const defaultSetId = getDefaultStandardSetId();
+    const pickSet = (preferred: string) => (setIds.has(preferred) ? preferred : defaultSetId);
+
+    const setHocVien = pickSet('stdset_hoc_vien');
+    const setChienSi = pickSet('stdset_chien_si');
+    const setSqU36 = pickSet('stdset_sq_u36');
+    const setSq3645 = pickSet('stdset_sq_36_45');
+
+    // 6 Sessions: 5 scored across multiple months/rounds/standard sets + 1 scheduled blank session
     const insertSession = db.prepare(`
       INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    insertSession.run(
-      'ses_q3', 'Kiểm tra Thể lực Quý III/2026', 'dinh_ky', '2026-09-18',
-      'Sân vận động & Hồ bơi Trung đoàn', 'completed', 'all', defaultSetId,
-      'Kiểm tra định kỳ toàn Tiểu đoàn giai đoạn huấn luyện 2', actorName, now
-    );
-    insertSession.run(
-      'ses_q4', 'Tổng kiểm tra Thể lực Cuối năm 2026', 'tong_kiem_tra', '2026-12-05',
-      'Thao trường tổng hợp Tiểu đoàn 1', 'active', 'all', defaultSetId,
-      'Đợt kiểm tra đánh giá danh hiệu đơn vị đạt tiêu chuẩn rèn luyện thể lực năm 2026', actorName, now
-    );
-    insertSession.run(
-      'ses_q1_next', 'Kiểm tra Đầu năm & Sẵn sàng chiến đấu Quý I/2027', 'dinh_ky', '2027-01-20',
-      'Thao trường tổng hợp Tiểu đoàn 1', 'scheduled', 'all', defaultSetId,
-      'Dự kiến kiểm tra đủ 4 nội dung bắt buộc cho 100% quân số', actorName, now
-    );
+    const sessionsMeta: Array<{
+      id: string;
+      title: string;
+      type: 'dinh_ky' | 'dot_xuat' | 'tong_kiem_tra';
+      date: string;
+      location: string;
+      status: 'scheduled' | 'active' | 'completed';
+      standardSetId: string;
+      notes: string;
+      stepIndex: number; // -1 means scheduled/unscored
+    }> = [
+      {
+        id: 'ses_t10_1',
+        title: 'Kiểm tra thể lực định kỳ Tháng 10/2026 — Lần 1',
+        type: 'dinh_ky',
+        date: '2026-10-16',
+        location: 'Sân vận động & Bãi vượt vật cản Tiểu đoàn 1',
+        status: 'completed',
+        standardSetId: setChienSi,
+        notes: 'Kiểm tra đủ 12 nội dung theo 5 nhóm tiêu chuẩn giai đoạn huấn luyện tháng 10',
+        stepIndex: 0,
+      },
+      {
+        id: 'ses_t11_1',
+        title: 'Kiểm tra thể lực định kỳ Tháng 11/2026 — Lần 1',
+        type: 'dinh_ky',
+        date: '2026-11-06',
+        location: 'Thao trường tổng hợp & Hồ bơi Trung đoàn',
+        status: 'completed',
+        standardSetId: setHocVien,
+        notes: 'Đợt kiểm tra định kỳ lần 1 tháng 11 áp dụng bộ tiêu chuẩn Học viên sĩ quan',
+        stepIndex: 1,
+      },
+      {
+        id: 'ses_t11_2',
+        title: 'Kiểm tra thể lực định kỳ Tháng 11/2026 — Lần 2',
+        type: 'dinh_ky',
+        date: '2026-11-24',
+        location: 'Thao trường tổng hợp & Bãi K91',
+        status: 'completed',
+        standardSetId: setHocVien,
+        notes: 'Đợt kiểm tra định kỳ lần 2 tháng 11 đánh giá tiến bộ sau 2 tuần rèn luyện',
+        stepIndex: 2,
+      },
+      {
+        id: 'ses_t12_1',
+        title: 'Kiểm tra thể lực định kỳ Tháng 12/2026 — Lần 1',
+        type: 'dinh_ky',
+        date: '2026-12-04',
+        location: 'Sân vận động & Thao trường tổng hợp Tiểu đoàn 1',
+        status: 'completed',
+        standardSetId: setHocVien,
+        notes: 'Kiểm tra định kỳ đầu tháng 12 chuẩn bị tổng kết huấn luyện năm 2026',
+        stepIndex: 3,
+      },
+      {
+        id: 'ses_t12_2',
+        title: 'Kiểm tra thể lực định kỳ Tháng 12/2026 — Lần 2',
+        type: 'dinh_ky',
+        date: '2026-12-12',
+        location: 'Thao trường tổng hợp & Bãi vượt vật cản K91',
+        status: 'active',
+        standardSetId: setSqU36,
+        notes: 'Đợt kiểm tra định kỳ lần 2 tháng 12 đang mở nhập điểm nhanh cho toàn đơn vị',
+        stepIndex: 4,
+      },
+      {
+        id: 'ses_t01_2027',
+        title: 'Tổng kiểm tra Thể lực Đầu năm 2027',
+        type: 'tong_kiem_tra',
+        date: '2027-01-18',
+        location: 'Thao trường tổng hợp Tiểu đoàn 1',
+        status: 'scheduled',
+        standardSetId: setSq3645,
+        notes: 'Đợt kiểm tra dự kiến đầu năm mới — sẵn sàng nhập điểm mới cho toàn quân số',
+        stepIndex: -1,
+      },
+    ];
+
+    for (const s of sessionsMeta) {
+      insertSession.run(
+        s.id,
+        s.title,
+        s.type,
+        s.date,
+        s.location,
+        s.status,
+        'all',
+        s.standardSetId,
+        s.notes,
+        actorName,
+        now
+      );
+    }
 
     const exercises = getAllExercises();
     const standards = getAllStandards();
@@ -810,72 +932,302 @@ export function seedSampleBattalionData(actorName: string): void {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    // Deterministic realistic scores for Q3 and Q4 aligned with unified standards
-    const basePerf: Record<string, [number, number, number, number]> = {
-      // [100m sec, 3000m sec, xadon reps, boi meters/3min]
-      s_01: [13.5, 780, 20, 85],
-      s_02: [13.1, 740, 24, 105],
-      s_03: [13.2, 745, 23, 100],
-      s_04: [13.6, 785, 19, 80],
-      s_05: [13.2, 748, 24, 105],
-      s_06: [13.9, 815, 16, 70],
-      s_07: [13.8, 820, 17, 75],
-      s_08: [13.4, 770, 21, 90],
+    // 12-exercise base performance profiles (at latest step = 4) + progression trend
+    // Order: [100m, 50mx2, xadon, xakep, nangta, nhayxa, bat3buoc, 3000m_vt, 3000m_th, vc_100, vc_k91, boi]
+    type TrendKind = 'rising' | 'steady_high' | 'steady_mid' | 'declining' | 'mixed' | 'remedial' | 'comeback';
+    interface SoldierProfile {
+      trend: TrendKind;
+      vals: Record<string, number>;
+    }
 
-      s_09: [13.3, 748, 23, 100],
-      s_10: [13.0, 735, 25, 110],
-      s_11: [13.5, 780, 20, 85],
-      s_12: [14.4, 860, 13, 55], // Needs attention (Chưa đạt)
-      s_13: [13.5, 775, 20, 85],
-      s_14: [13.8, 810, 17, 70],
-      s_15: [13.9, 820, 16, 75],
-      s_16: [13.7, 795, 19, 80],
+    const soldierProfiles: Record<string, SoldierProfile> = {
+      // Đại đội 1
+      s_01: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.4, ex_50mx2: 16.4, ex_xadon: 21, ex_xakep: 21, ex_nangta: 30,
+          ex_nhayxa: 4.85, ex_bat3buoc: 7.45, ex_3000m: 775, ex_3000m_thuong: 715,
+          ex_vc_100: 78, ex_vc_k91: 56, ex_boi: 90,
+        },
+      },
+      s_02: {
+        trend: 'steady_high',
+        vals: {
+          ex_100m: 13.0, ex_50mx2: 16.0, ex_xadon: 25, ex_xakep: 25, ex_nangta: 35,
+          ex_nhayxa: 5.15, ex_bat3buoc: 7.90, ex_3000m: 735, ex_3000m_thuong: 675,
+          ex_vc_100: 73, ex_vc_k91: 51, ex_boi: 110,
+        },
+      },
+      s_03: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.2, ex_50mx2: 16.2, ex_xadon: 24, ex_xakep: 23, ex_nangta: 33,
+          ex_nhayxa: 5.05, ex_bat3buoc: 7.75, ex_3000m: 745, ex_3000m_thuong: 685,
+          ex_vc_100: 74, ex_vc_k91: 52, ex_boi: 105,
+        },
+      },
+      s_04: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.5, ex_50mx2: 16.5, ex_xadon: 20, ex_xakep: 20, ex_nangta: 29,
+          ex_nhayxa: 4.78, ex_bat3buoc: 7.38, ex_3000m: 782, ex_3000m_thuong: 722,
+          ex_vc_100: 79, ex_vc_k91: 57, ex_boi: 85,
+        },
+      },
+      s_05: {
+        trend: 'steady_high',
+        vals: {
+          ex_100m: 13.1, ex_50mx2: 16.1, ex_xadon: 24, ex_xakep: 24, ex_nangta: 34,
+          ex_nhayxa: 5.10, ex_bat3buoc: 7.82, ex_3000m: 742, ex_3000m_thuong: 682,
+          ex_vc_100: 74, ex_vc_k91: 52, ex_boi: 105,
+        },
+      },
+      s_06: {
+        trend: 'declining',
+        vals: {
+          ex_100m: 13.9, ex_50mx2: 16.9, ex_xadon: 16, ex_xakep: 17, ex_nangta: 25,
+          ex_nhayxa: 4.48, ex_bat3buoc: 7.02, ex_3000m: 825, ex_3000m_thuong: 765,
+          ex_vc_100: 84, ex_vc_k91: 62, ex_boi: 65,
+        },
+      },
+      s_07: {
+        trend: 'steady_mid',
+        vals: {
+          ex_100m: 13.6, ex_50mx2: 16.6, ex_xadon: 18, ex_xakep: 19, ex_nangta: 27,
+          ex_nhayxa: 4.65, ex_bat3buoc: 7.22, ex_3000m: 810, ex_3000m_thuong: 750,
+          ex_vc_100: 81, ex_vc_k91: 59, ex_boi: 80,
+        },
+      },
+      s_08: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.3, ex_50mx2: 16.3, ex_xadon: 22, ex_xakep: 22, ex_nangta: 31,
+          ex_nhayxa: 4.95, ex_bat3buoc: 7.62, ex_3000m: 762, ex_3000m_thuong: 702,
+          ex_vc_100: 76, ex_vc_k91: 54, ex_boi: 95,
+        },
+      },
 
-      s_17: [13.7, 805, 18, 80],
-      s_18: [13.2, 746, 24, 105],
-      s_19: [13.3, 748, 23, 100],
-      s_20: [13.6, 788, 19, 85],
-      s_21: [13.5, 778, 20, 85],
-      s_22: [13.9, 822, 16, 65],
-      s_23: [14.0, 825, 15, 65],
-      s_24: [14.2, 850, 14, 55], // Improves in Q4
+      // Đại đội 2
+      s_09: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.2, ex_50mx2: 16.2, ex_xadon: 23, ex_xakep: 23, ex_nangta: 32,
+          ex_nhayxa: 5.02, ex_bat3buoc: 7.72, ex_3000m: 748, ex_3000m_thuong: 688,
+          ex_vc_100: 75, ex_vc_k91: 53, ex_boi: 100,
+        },
+      },
+      s_10: {
+        trend: 'steady_high',
+        vals: {
+          ex_100m: 12.9, ex_50mx2: 15.9, ex_xadon: 26, ex_xakep: 26, ex_nangta: 36,
+          ex_nhayxa: 5.22, ex_bat3buoc: 7.98, ex_3000m: 728, ex_3000m_thuong: 668,
+          ex_vc_100: 72, ex_vc_k91: 50, ex_boi: 115,
+        },
+      },
+      s_11: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.4, ex_50mx2: 16.4, ex_xadon: 21, ex_xakep: 21, ex_nangta: 30,
+          ex_nhayxa: 4.86, ex_bat3buoc: 7.48, ex_3000m: 774, ex_3000m_thuong: 714,
+          ex_vc_100: 78, ex_vc_k91: 56, ex_boi: 90,
+        },
+      },
+      s_12: {
+        trend: 'remedial',
+        vals: {
+          ex_100m: 14.5, ex_50mx2: 17.5, ex_xadon: 12, ex_xakep: 14, ex_nangta: 21,
+          ex_nhayxa: 4.20, ex_bat3buoc: 6.65, ex_3000m: 868, ex_3000m_thuong: 808,
+          ex_vc_100: 89, ex_vc_k91: 67, ex_boi: 55,
+        },
+      },
+      s_13: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.4, ex_50mx2: 16.5, ex_xadon: 20, ex_xakep: 21, ex_nangta: 29,
+          ex_nhayxa: 4.82, ex_bat3buoc: 7.42, ex_3000m: 778, ex_3000m_thuong: 718,
+          ex_vc_100: 78, ex_vc_k91: 56, ex_boi: 85,
+        },
+      },
+      s_14: {
+        trend: 'declining',
+        vals: {
+          ex_100m: 13.9, ex_50mx2: 16.9, ex_xadon: 16, ex_xakep: 18, ex_nangta: 26,
+          ex_nhayxa: 4.52, ex_bat3buoc: 7.05, ex_3000m: 822, ex_3000m_thuong: 762,
+          ex_vc_100: 83, ex_vc_k91: 61, ex_boi: 70,
+        },
+      },
+      s_15: {
+        trend: 'mixed',
+        vals: {
+          ex_100m: 13.8, ex_50mx2: 16.8, ex_xadon: 17, ex_xakep: 18, ex_nangta: 26,
+          ex_nhayxa: 4.58, ex_bat3buoc: 7.12, ex_3000m: 805, ex_3000m_thuong: 745,
+          ex_vc_100: 82, ex_vc_k91: 60, ex_boi: 80,
+        },
+      },
+      s_16: {
+        trend: 'steady_mid',
+        vals: {
+          ex_100m: 13.6, ex_50mx2: 16.6, ex_xadon: 19, ex_xakep: 20, ex_nangta: 28,
+          ex_nhayxa: 4.72, ex_bat3buoc: 7.32, ex_3000m: 790, ex_3000m_thuong: 730,
+          ex_vc_100: 80, ex_vc_k91: 58, ex_boi: 80,
+        },
+      },
+
+      // Đại đội 3
+      s_17: {
+        trend: 'mixed',
+        vals: {
+          ex_100m: 13.7, ex_50mx2: 16.7, ex_xadon: 18, ex_xakep: 19, ex_nangta: 28,
+          ex_nhayxa: 4.66, ex_bat3buoc: 7.24, ex_3000m: 800, ex_3000m_thuong: 740,
+          ex_vc_100: 81, ex_vc_k91: 59, ex_boi: 85,
+        },
+      },
+      s_18: {
+        trend: 'steady_high',
+        vals: {
+          ex_100m: 13.1, ex_50mx2: 16.1, ex_xadon: 24, ex_xakep: 24, ex_nangta: 34,
+          ex_nhayxa: 5.08, ex_bat3buoc: 7.80, ex_3000m: 744, ex_3000m_thuong: 684,
+          ex_vc_100: 74, ex_vc_k91: 52, ex_boi: 105,
+        },
+      },
+      s_19: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.2, ex_50mx2: 16.2, ex_xadon: 23, ex_xakep: 24, ex_nangta: 33,
+          ex_nhayxa: 5.04, ex_bat3buoc: 7.74, ex_3000m: 748, ex_3000m_thuong: 688,
+          ex_vc_100: 75, ex_vc_k91: 53, ex_boi: 100,
+        },
+      },
+      s_20: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.5, ex_50mx2: 16.5, ex_xadon: 20, ex_xakep: 20, ex_nangta: 29,
+          ex_nhayxa: 4.76, ex_bat3buoc: 7.36, ex_3000m: 785, ex_3000m_thuong: 725,
+          ex_vc_100: 79, ex_vc_k91: 57, ex_boi: 85,
+        },
+      },
+      s_21: {
+        trend: 'rising',
+        vals: {
+          ex_100m: 13.4, ex_50mx2: 16.4, ex_xadon: 21, ex_xakep: 21, ex_nangta: 30,
+          ex_nhayxa: 4.88, ex_bat3buoc: 7.50, ex_3000m: 772, ex_3000m_thuong: 712,
+          ex_vc_100: 77, ex_vc_k91: 55, ex_boi: 90,
+        },
+      },
+      s_22: {
+        trend: 'declining',
+        vals: {
+          ex_100m: 14.0, ex_50mx2: 17.0, ex_xadon: 15, ex_xakep: 17, ex_nangta: 24,
+          ex_nhayxa: 4.42, ex_bat3buoc: 6.95, ex_3000m: 832, ex_3000m_thuong: 772,
+          ex_vc_100: 85, ex_vc_k91: 63, ex_boi: 65,
+        },
+      },
+      s_23: {
+        trend: 'steady_mid',
+        vals: {
+          ex_100m: 14.1, ex_50mx2: 17.1, ex_xadon: 15, ex_xakep: 16, ex_nangta: 24,
+          ex_nhayxa: 4.38, ex_bat3buoc: 6.88, ex_3000m: 835, ex_3000m_thuong: 775,
+          ex_vc_100: 85, ex_vc_k91: 63, ex_boi: 65,
+        },
+      },
+      s_24: {
+        trend: 'comeback',
+        vals: {
+          ex_100m: 13.5, ex_50mx2: 16.5, ex_xadon: 19, ex_xakep: 20, ex_nangta: 28,
+          ex_nhayxa: 4.72, ex_bat3buoc: 7.34, ex_3000m: 788, ex_3000m_thuong: 728,
+          ex_vc_100: 79, ex_vc_k91: 57, ex_boi: 85,
+        },
+      },
     };
 
-    const exMap = new Map(exercises.map((e) => [e.id, e]));
+    // Per-step deltas (each step represents how much better/worse earlier sessions were relative to step 4)
+    const unitStepDelta: Record<string, number> = {
+      ex_100m: 0.15,
+      ex_50mx2: 0.15,
+      ex_xadon: 1,
+      ex_xakep: 1,
+      ex_nangta: 1,
+      ex_nhayxa: 0.08,
+      ex_bat3buoc: 0.1,
+      ex_3000m: 10,
+      ex_3000m_thuong: 10,
+      ex_vc_100: 1.5,
+      ex_vc_k91: 1.2,
+      ex_boi: 5,
+    };
+
+    const computeSessionValue = (
+      ex: Exercise,
+      baseVal: number,
+      trend: TrendKind,
+      stepIndex: number
+    ): number => {
+      // stepsFromLatest goes 4 (Oct) -> 3 (Nov 1) -> 2 (Nov 2) -> 1 (Dec 1) -> 0 (Dec 2)
+      const back = 4 - stepIndex;
+      const step = unitStepDelta[ex.id] ?? 1;
+      const isLowerBetter = ex.direction === 'lower_better';
+      // signedFactor > 0 means worse than latest, < 0 means better than latest
+      let signedFactor = 0;
+
+      if (trend === 'rising') {
+        signedFactor = back * 0.65;
+      } else if (trend === 'comeback') {
+        signedFactor = back * 1.15;
+      } else if (trend === 'steady_high') {
+        signedFactor = back === 0 ? 0 : back * 0.25;
+      } else if (trend === 'steady_mid') {
+        signedFactor = (stepIndex % 2 === 0 ? 0 : 0.25);
+      } else if (trend === 'declining') {
+        // Earlier sessions were BETTER than latest
+        signedFactor = -back * 0.7;
+      } else if (trend === 'mixed') {
+        // Improve on Sức mạnh & Bơi, dip on Sức nhanh & Bài tập tổng hợp
+        const improveCat = ex.category === 'Sức mạnh' || ex.category === 'Bơi';
+        signedFactor = improveCat ? back * 0.55 : -back * 0.55;
+      } else if (trend === 'remedial') {
+        // Slightly worse earlier, minor uptick lately, still below threshold
+        signedFactor = back * 0.2;
+      }
+
+      const raw = isLowerBetter
+        ? baseVal + signedFactor * step
+        : baseVal - signedFactor * step;
+
+      if (ex.unit === 'giay') return Math.max(10, Math.round(raw * 10) / 10);
+      if (ex.unit === 'phut_giay') return Math.max(30, Math.round(raw));
+      if (ex.unit === 'lan') return Math.max(1, Math.round(raw));
+      if (ex.unit === 'met') {
+        if (ex.id === 'ex_boi') return Math.max(20, Math.round(raw / 5) * 5);
+        return Math.max(1, Math.round(raw * 100) / 100);
+      }
+      return Math.round(raw * 10) / 10;
+    };
+
+    const scoredSessions = sessionsMeta.filter((s) => s.stepIndex >= 0);
 
     for (const soldier of soldiers) {
-      const perf = basePerf[soldier.id];
-      if (!perf) continue;
+      const profile = soldierProfiles[soldier.id];
+      if (!profile) continue;
       const ageGroup = getAgeGroup(soldier.birthYear);
 
-      const sessionsToSeed: Array<{id: string; delta100: number; delta3k: number; deltaXd: number}> = [
-        {id: 'ses_q3', delta100: 0.2, delta3k: 15, deltaXd: -1},
-        {id: 'ses_q4', delta100: 0, delta3k: 0, deltaXd: 0},
-      ];
+      for (const ses of scoredSessions) {
+        const isDecSession = ses.date.startsWith('2026-12');
 
-      for (const ses of sessionsToSeed) {
-        const vals: Record<string, number> = {
-          ex_100m: Math.round((perf[0] + ses.delta100) * 10) / 10,
-          ex_3000m: Math.round(perf[1] + ses.delta3k),
-          ex_xadon: Math.max(1, perf[2] + ses.deltaXd),
-          ex_boi: perf[3],
-        };
+        for (const ex of exercises) {
+          const baseVal = profile.vals[ex.id];
+          if (baseVal === undefined) continue;
 
-        // s_24 improved nicely in Q4!
-        if (soldier.id === 's_24' && ses.id === 'ses_q4') {
-          vals.ex_100m = 13.8;
-          vals.ex_3000m = 810;
-          vals.ex_xadon = 16;
-          vals.ex_boi = 70;
-        }
-
-        for (const exId of ['ex_100m', 'ex_3000m', 'ex_xadon', 'ex_boi']) {
-          const ex = exMap.get(exId)!;
+          // Realistic medical exemptions taking effect from late Nov / Dec 2026:
+          // - s_16 injured on 2026-11-28 -> exempt in all Dec sessions
+          // - s_07 mild calf strain on 2026-12-01 -> exempt on 3000m exercises in Dec sessions
           const isExempt =
-            ses.id === 'ses_q4' &&
-            (soldier.healthCategory === 'tam_mien' || soldier.exemptExerciseIds.includes(exId));
-          const rawVal = isExempt ? null : vals[exId];
-          const std = findStandard(standards, exId, defaultSetId);
+            isDecSession &&
+            (soldier.healthCategory === 'tam_mien' || soldier.exemptExerciseIds.includes(ex.id));
+
+          const rawVal = isExempt
+            ? null
+            : computeSessionValue(ex, baseVal, profile.trend, ses.stepIndex);
+          const std = findStandard(standards, ex.id, ses.standardSetId);
           const grade = evaluateExerciseGrade(rawVal, ex, std, isExempt, ageGroup);
           const display = isExempt ? 'Miễn' : formatMeasurementValue(rawVal, ex.unit);
 
@@ -883,7 +1235,7 @@ export function seedSampleBattalionData(actorName: string): void {
             generateId('res'),
             ses.id,
             soldier.id,
-            exId,
+            ex.id,
             rawVal,
             display,
             grade,
@@ -896,7 +1248,7 @@ export function seedSampleBattalionData(actorName: string): void {
       }
     }
 
-    // Seed 2 realistic health logs
+    // Seed 2 realistic health logs aligned with Dec exemptions
     const insertHealth = db.prepare(`
       INSERT INTO health_logs (id, soldier_id, recorded_date, health_category, condition_title, exempt_exercise_ids, expected_recovery_date, notes, recorded_by, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -907,9 +1259,9 @@ export function seedSampleBattalionData(actorName: string): void {
       '2026-11-28',
       'tam_mien',
       'Giãn dây chằng cổ chân trái trong huấn luyện vượt vật cản',
-      JSON.stringify(['ex_100m', 'ex_3000m', 'ex_xadon', 'ex_boi']),
+      JSON.stringify(allCoreExIds),
       '2026-12-28',
-      'Quân y Tiểu đoàn chỉ định nghỉ tập cường độ cao 30 ngày, vật lý trị liệu hàng ngày.',
+      'Quân y Tiểu đoàn chỉ định nghỉ tập cường độ cao 30 ngày, tạm miễn kiểm tra các đợt tháng 12.',
       'Thượng úy QNCN Nguyễn Thị Mai',
       now
     );
@@ -919,9 +1271,9 @@ export function seedSampleBattalionData(actorName: string): void {
       '2026-12-01',
       'loai_2',
       'Căng cơ bắp chân phải mức độ nhẹ',
-      JSON.stringify(['ex_3000m']),
-      '2026-12-18',
-      'Tạm miễn chạy 3000m vũ trang; vẫn tham gia kiểm tra 100m, xà đơn và bơi.',
+      JSON.stringify(['ex_3000m', 'ex_3000m_thuong']),
+      '2026-12-20',
+      'Tạm miễn nhóm Sức bền (Chạy vũ trang 3000m & Chạy 3000m); vẫn tham gia đủ các nội dung còn lại.',
       'Thượng úy QNCN Nguyễn Thị Mai',
       now
     );
