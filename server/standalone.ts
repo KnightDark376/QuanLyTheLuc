@@ -29,7 +29,7 @@ const MIME_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-const STANDALONE_NETWORK_ONLY_SW = `// TSQCB Standalone Network-Only Service Worker (${APP_BUILD_ID})
+const STANDALONE_NETWORK_ONLY_SW = `// TSQCB Standalone Cache-Killer Service Worker (${APP_BUILD_ID})
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -40,6 +40,9 @@ self.addEventListener('activate', (event) => {
       await Promise.all(keys.map((key) => caches.delete(key)));
     } catch (_) {}
     await self.clients.claim();
+    try {
+      await self.registration.unregister();
+    } catch (_) {}
     try {
       const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of windowClients) {
@@ -84,7 +87,8 @@ function resolveWritableDataDir(): string {
 
 function openDesktopWindow(port: number): void {
   const safePort = Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
-  const targetUrl = `http://localhost:${safePort}/?v=${encodeURIComponent(APP_BUILD_ID)}`;
+  // Use 127.0.0.1 instead of localhost so any legacy Workbox SW cached on localhost never shadows new .exe builds
+  const targetUrl = `http://127.0.0.1:${safePort}/?v=${encodeURIComponent(APP_BUILD_ID)}`;
 
   if (process.platform === 'win32') {
     const candidates = [
@@ -212,6 +216,9 @@ async function bootStandalone(): Promise<void> {
           reqPath === '/registerSW.js'
         ) {
           setNoCacheHeaders(res);
+          if (reqPath === '/index.html') {
+            res.setHeader('Clear-Site-Data', '"cache"');
+          }
         } else if (reqPath.startsWith('/assets/index-')) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
@@ -222,6 +229,7 @@ async function bootStandalone(): Promise<void> {
       if (indexHtml) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         setNoCacheHeaders(res);
+        res.setHeader('Clear-Site-Data', '"cache"');
         res.send(indexHtml);
         return;
       }
@@ -259,7 +267,7 @@ async function bootStandalone(): Promise<void> {
 
     console.log('==============================================================');
     console.log('  TRUONG SI QUAN CONG BINH - QUAN LY THE LUC QUAN NHAN');
-    console.log('  Phan mem dang chay san tai http://localhost:' + PORT);
+    console.log('  Phan mem dang chay san tai http://127.0.0.1:' + PORT);
     console.log('  Dang mo cua so ung dung...');
     console.log('==============================================================');
     openDesktopWindow(PORT);
@@ -283,7 +291,7 @@ async function bootStandalone(): Promise<void> {
     console.log('  KY LUAT - CHINH QUY - TINH NHUE - HIEN DAI');
     console.log(`  PHAN MEM QUAN LY THE LUC QUAN NHAN NOI BO (${APP_BUILD_ID})`);
     console.log('--------------------------------------------------------------');
-    console.log(`  May chu cuc bo : http://localhost:${PORT}`);
+    console.log(`  May chu cuc bo : http://127.0.0.1:${PORT}`);
     console.log(`  Chia se LAN    : ${lanUrls.join(' | ')}`);
     console.log(`  Du lieu SQLite : ${path.join(dataDir, 'quanluc.db')}`);
     console.log('--------------------------------------------------------------');

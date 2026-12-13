@@ -231,6 +231,10 @@ wss.on('connection', (ws, req) => {
 // ==================== AUTH ROUTES ====================
 
 app.get('/api/auth/status', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (process.env.QUANLUC_STANDALONE === '1') {
+    res.setHeader('Clear-Site-Data', '"cache"');
+  }
   const settings = getSettings();
   res.json({
     needsSetup: !hasCommanderAccount(),
@@ -1304,16 +1308,32 @@ app.post('/api/backup/restore', requireAuth, requireRoles('commander'), (req: Au
 const RELEASE_DIR = path.resolve(process.cwd(), 'release');
 const ALLOWED_RELEASE_FILES: Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'}> = [
   {name: 'QuanLyTheLuc-TSQCB.exe', label: 'Ứng dụng Desktop Windows 64-bit (.exe)', category: 'exe'},
-  {name: 'USER_MANUAL.pdf', label: 'Hướng dẫn Sử dụng (PDF)', category: 'pdf'},
+  {name: 'USER_MANUAL.pdf', label: 'Hướng dẫn Sử dụng chi tiết (PDF)', category: 'pdf'},
   {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.0.0 (PDF)', category: 'pdf'},
+  {name: 'THUYET_MINH_UNG_DUNG.pdf', label: 'Bản thuyết minh Ứng dụng (PDF)', category: 'pdf'},
   {name: 'HUONG_DAN_NHANH.txt', label: 'Hướng dẫn khởi chạy nhanh (TXT)', category: 'doc'},
   {name: 'USER_MANUAL.md', label: 'Hướng dẫn Sử dụng (Markdown)', category: 'doc'},
   {name: 'RELEASE_NOTES.md', label: 'Ghi chú Phát hành (Markdown)', category: 'doc'},
+  {name: 'THUYET_MINH_UNG_DUNG.md', label: 'Bản thuyết minh Ứng dụng (Markdown)', category: 'doc'},
 ];
 const ALLOWED_RELEASE_SET = new Set(ALLOWED_RELEASE_FILES.map((f) => f.name));
 const downloadTokens = new Map<string, {filename: string; expiresAt: number}>();
 const releaseHashCache = new Map<string, {mtimeMs: number; size: number; sha256: string}>();
 const MAX_RELEASE_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MiB per chunk (safely under 32 MiB proxy limit)
+
+function readReleaseMeta(): {buildId?: string; builtAt?: string; downloadExeFileName?: string} | null {
+  try {
+    const metaPath = path.join(RELEASE_DIR, 'release-meta.json');
+    if (!fs.existsSync(metaPath)) return null;
+    return JSON.parse(fs.readFileSync(metaPath, 'utf8')) as {
+      buildId?: string;
+      builtAt?: string;
+      downloadExeFileName?: string;
+    };
+  } catch {
+    return null;
+  }
+}
 
 function getReleaseFileSha256(fullPath: string, stat: fs.Stats): string {
   const cached = releaseHashCache.get(fullPath);
@@ -1337,25 +1357,41 @@ function getReleaseFileSha256(fullPath: string, stat: fs.Stats): string {
 }
 
 app.get('/api/release/files', requireAuth, (_req, res) => {
-  const files: Array<{name: string; label: string; category: string; sizeBytes: number; sha256: string}> = [];
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const meta = readReleaseMeta();
+  const files: Array<{
+    name: string;
+    downloadName: string;
+    label: string;
+    category: string;
+    sizeBytes: number;
+    sha256: string;
+    updatedAt: string;
+    buildId?: string;
+  }> = [];
   for (const item of ALLOWED_RELEASE_FILES) {
     const fullPath = path.join(RELEASE_DIR, item.name);
     try {
       const stat = fs.statSync(fullPath);
       if (stat.isFile()) {
+        const isExe = item.category === 'exe';
         files.push({
           name: item.name,
+          downloadName:
+            isExe && meta?.downloadExeFileName ? meta.downloadExeFileName : item.name,
           label: item.label,
           category: item.category,
           sizeBytes: stat.size,
           sha256: getReleaseFileSha256(fullPath, stat),
+          updatedAt: stat.mtime.toISOString(),
+          buildId: isExe ? meta?.buildId : undefined,
         });
       }
     } catch {
       // File not present in this runtime
     }
   }
-  res.json({files});
+  res.json({files, buildId: meta?.buildId || null, builtAt: meta?.builtAt || null});
 });
 
 app.get('/api/release/chunk/:filename', requireAuth, (req, res) => {

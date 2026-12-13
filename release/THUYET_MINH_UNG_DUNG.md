@@ -65,7 +65,7 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 
 - **Luồng đồng bộ thời gian thực:** Khi một máy trạm gửi yêu cầu ghi dữ liệu (ví dụ `POST /api/results/batch`), máy chủ xác thực token & quyền hạn, thực thi giao dịch SQLite, sau đó phát sự kiện `sync:refresh` (kèm tên người thao tác và tóm tắt thay đổi) qua WebSocket tới mọi máy trạm đã xác thực. Các máy trạm nhận tín hiệu sẽ tự động tải lại trạng thái mới nhất (`GET /api/bootstrap`) và hiển thị thông báo nổi (toast) đồng bộ.
 
-### 2.2. Thiết kế Cơ sở dữ liệu (SQLite — 9 bảng quan hệ)
+### 2.2. Thiết kế Cơ sở dữ liệu (SQLite — 10 bảng quan hệ)
 
 | STT | Tên bảng | Vai trò & Các trường dữ liệu chính | Ràng buộc & Quan hệ |
 | :-: | :--- | :--- | :--- |
@@ -187,7 +187,7 @@ Thay vì yêu cầu đơn vị cài đặt Node.js hay dùng công cụ đóng g
 ### 4.3. Cơ chế tự vận hành của tệp `QuanLyTheLuc-TSQCB.exe` khi triển khai
 - **Tự chọn thư mục dữ liệu có quyền ghi (`resolveWritableDataDir`):** Ưu tiên tạo thư mục `data\quanluc.db` ngay cạnh tệp `.exe` (chế độ portable dễ chép sang USB). Nếu người dùng lỡ đặt tệp trong thư mục chỉ đọc (như `C:\Program Files`), phần mềm tự động chuyển sang `%LOCALAPPDATA%\QuanLyTheLuc-TSQCB\data` để không bị lỗi khởi động.
 - **Chống chạy trùng tiến trình (`checkExistingInstance`):** Nếu máy chủ đã đang chạy trên cổng 3000 mà người dùng nhấp đúp lần nữa, tệp `.exe` tự nhận biết và mở ngay cửa sổ ứng dụng đang chạy thay vì báo lỗi chiếm cổng.
-- **Tự động mở cửa sổ Desktop (`openDesktopWindow`):** Tự động dò tìm Microsoft Edge hoặc Google Chrome có sẵn trên Windows để khởi mở ở chế độ ứng dụng độc lập (`--app=http://localhost:3000 --window-size=1360,860`), mang lại trải nghiệm như phần mềm Windows thuần túy.
+- **Tự động mở cửa sổ Desktop (`openDesktopWindow`):** Tự động dò tìm Microsoft Edge hoặc Google Chrome có sẵn trên Windows để khởi mở ở chế độ ứng dụng độc lập (`--app=http://127.0.0.1:3000 --window-size=1360,860`) kết hợp cơ chế tự xóa bộ nhớ đệm cũ khi nâng cấp, mang lại trải nghiệm như phần mềm Windows thuần túy và luôn hiển thị đúng giao diện phiên bản mới nhất.
 
 ### 4.4. Quy chuẩn phát hành phiên bản v1.0.0 & Định hướng nâng cấp
 - **Đóng gói bàn giao:** Toàn bộ sản phẩm phát hành nằm gọn trong thư mục `release/`, bao gồm tệp thực thi `QuanLyTheLuc-TSQCB.exe` cùng đầy đủ 3 bộ tài liệu song song định dạng `.md` và `.pdf` (`RELEASE_NOTES`, `USER_MANUAL`, `THUYET_MINH_UNG_DUNG`) và tệp `HUONG_DAN_NHANH.txt`.

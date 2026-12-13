@@ -124,18 +124,29 @@ export const api = {
     request<{
       files: Array<{
         name: string;
+        downloadName?: string;
         label: string;
         category: 'exe' | 'pdf' | 'doc';
         sizeBytes: number;
         sha256: string;
+        updatedAt?: string;
+        buildId?: string;
       }>;
-    }>('/api/release/files'),
-  downloadReleaseChunk: async (filename: string, start: number, end: number): Promise<ArrayBuffer> => {
+      buildId?: string | null;
+      builtAt?: string | null;
+    }>(`/api/release/files?_t=${Date.now()}`, {cache: 'no-store'}),
+  downloadReleaseChunk: async (
+    filename: string,
+    start: number,
+    end: number,
+    cacheKey?: string
+  ): Promise<ArrayBuffer> => {
     const headers = new Headers();
     if (memoryToken) headers.set('Authorization', `Bearer ${memoryToken}`);
+    const vParam = cacheKey ? `&v=${encodeURIComponent(cacheKey)}` : `&_t=${Date.now()}`;
     const res = await fetch(
-      `/api/release/chunk/${encodeURIComponent(filename)}?start=${start}&end=${end}`,
-      {headers}
+      `/api/release/chunk/${encodeURIComponent(filename)}?start=${start}&end=${end}${vParam}`,
+      {headers, cache: 'no-store'}
     );
     if (!res.ok) {
       throw new Error(`Không thể tải phân đoạn tệp (${res.status}).`);

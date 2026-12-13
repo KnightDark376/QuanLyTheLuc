@@ -64,29 +64,55 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [releaseFiles, setReleaseFiles] = useState<
-    Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'; sizeBytes: number; sha256: string}>
+    Array<{
+      name: string;
+      downloadName?: string;
+      label: string;
+      category: 'exe' | 'pdf' | 'doc';
+      sizeBytes: number;
+      sha256: string;
+      updatedAt?: string;
+      buildId?: string;
+    }>
   >([]);
+  const [releaseBuildId, setReleaseBuildId] = useState<string | null>(null);
   const [downloadingFile, setDownloadingFile] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
 
+  const loadReleaseFiles = async () => {
+    try {
+      const res = await api.releaseFiles();
+      setReleaseFiles(res.files || []);
+      setReleaseBuildId(res.buildId || null);
+      return res.files || [];
+    } catch {
+      setReleaseFiles([]);
+      setReleaseBuildId(null);
+      return [];
+    }
+  };
+
   useEffect(() => {
-    api
-      .releaseFiles()
-      .then((res) => setReleaseFiles(res.files || []))
-      .catch(() => setReleaseFiles([]));
+    loadReleaseFiles();
   }, []);
 
   const handleDownloadRelease = async (file: {
     name: string;
+    downloadName?: string;
     sizeBytes: number;
     sha256: string;
   }) => {
     setDownloadingFile(file.name);
     setDownloadProgress(0);
     try {
+      // Always refresh metadata from server first so newly rebuilt .exe is guaranteed
+      const latestList = await loadReleaseFiles();
+      const latestFile = latestList.find((f) => f.name === file.name) || file;
+
       const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB chunks to bypass 32 MiB proxy limits
-      const total = file.sizeBytes;
+      const total = latestFile.sizeBytes;
       const assembled = new Uint8Array(total);
+      const cacheKey = latestFile.sha256 ? latestFile.sha256.slice(0, 12) : String(Date.now());
       let offset = 0;
 
       while (offset < total) {
@@ -96,7 +122,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            chunkBuf = await api.downloadReleaseChunk(file.name, offset, end);
+            chunkBuf = await api.downloadReleaseChunk(latestFile.name, offset, end, cacheKey);
             break;
           } catch (err) {
             lastErr = err;
@@ -117,26 +143,27 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       }
 
       // Verify SHA-256 integrity in browser before saving to disk
-      if (file.sha256 && window.crypto?.subtle) {
+      if (latestFile.sha256 && window.crypto?.subtle) {
         const hashBuf = await window.crypto.subtle.digest('SHA-256', assembled);
         const actualSha = Array.from(new Uint8Array(hashBuf))
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('');
-        if (actualSha !== file.sha256) {
+        if (actualSha !== latestFile.sha256) {
           throw new Error('Kiểm tra toàn vẹn SHA-256 không khớp. Vui lòng thử tải lại.');
         }
       }
 
+      const saveName = latestFile.downloadName || latestFile.name;
       const blob = new Blob([assembled], {type: 'application/octet-stream'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = file.name;
+      a.download = saveName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      onToast(`Đã tải xuống trọn vẹn và xác thực toàn vẹn tệp ${file.name}`);
+      onToast(`Đã tải xuống trọn vẹn và xác thực toàn vẹn tệp ${saveName}`);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Không thể tải tệp phát hành');
     } finally {
@@ -678,7 +705,20 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                     Tải trực tiếp tệp chạy độc lập về máy tính Windows (không cần cài Node.js hay công cụ phụ trợ) cùng tài liệu hướng dẫn.
                   </p>
                 </div>
-                <span className="text-xs font-mono text-[#6B4E3D]">release/ · v1.0.0</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-mono text-[#6B4E3D]">
+                    {releaseBuildId ? `Build ${releaseBuildId}` : 'release/ · v1.0.0'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      loadReleaseFiles().then(() => onToast('Đã cập nhật danh sách bản phát hành mới nhất'));
+                    }}
+                    className="px-2.5 py-1 text-[11px] font-medium bg-[#FBF6E8] hover:bg-[#F4ECD8] border border-[#DDD0B1] text-[#3A1B12] rounded transition-colors cursor-pointer"
+                  >
+                    Làm mới
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -702,10 +742,17 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                             <FileText className="w-4 h-4 text-[#8C6D3F] shrink-0 mt-0.5" />
                           )}
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#3A1B12] truncate">{file.name}</p>
+                            <p className="text-sm font-semibold text-[#3A1B12] truncate">
+                              {file.downloadName || file.name}
+                            </p>
                             <p className="text-xs text-[#6B4E3D] mt-0.5">
                               {file.label} · <span className="font-mono tabular-nums">{formatFileSize(file.sizeBytes)}</span>
                             </p>
+                            {isExe && file.sha256 && (
+                              <p className="text-[11px] font-mono text-[#856A56] mt-0.5 truncate">
+                                SHA-256: {file.sha256.slice(0, 12)}…
+                              </p>
+                            )}
                           </div>
                         </div>
                         <button

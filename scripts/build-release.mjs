@@ -261,7 +261,7 @@ async function main() {
   );
 
   console.log('[7/7] Finalizing PE32+ CheckSum & verifying executable integrity...');
-  const {size} = finalizeAndVerifyPe(FINAL_EXE_PATH);
+  const {size, sha256} = finalizeAndVerifyPe(FINAL_EXE_PATH);
 
   // Verify the embedded SEA payload contains this exact buildId & latest frontend bundle
   const exeBuf = fs.readFileSync(FINAL_EXE_PATH);
@@ -277,6 +277,23 @@ async function main() {
   if (mainJsMatch) {
     console.log(`      Verified embedded Frontend Bundle: ${mainJsMatch[0]}`);
   }
+
+  // Write release metadata so the web app download panel always displays the exact latest build
+  const releaseMeta = {
+    version: pkg.version || '1.0.0',
+    buildId,
+    builtAt: new Date().toISOString(),
+    frontendBundle: mainJsMatch ? mainJsMatch[0] : '',
+    exeFileName: 'QuanLyTheLuc-TSQCB.exe',
+    downloadExeFileName: `QuanLyTheLuc-TSQCB-${buildId}.exe`,
+    sizeBytes: size,
+    sha256,
+  };
+  fs.writeFileSync(
+    path.join(RELEASE_DIR, 'release-meta.json'),
+    JSON.stringify(releaseMeta, null, 2),
+    'utf8'
+  );
 
   // Clean up temporary build artifacts to keep workspace lean
   fs.rmSync(BUILD_DIR, {recursive: true, force: true});
