@@ -16,13 +16,9 @@ import {
   Calendar,
   ClipboardEdit,
   HeartPulse,
-  TrendingDown,
   Users,
 } from 'lucide-react';
 import {
-  GRADE_LABELS,
-  HEALTH_CATEGORY_LABELS,
-  analyzeSoldierProgression,
   computePeriodicMonthlyOrdinals,
   evaluateOverallSoldierGrade,
   formatAverageMeasurementValue,
@@ -30,18 +26,22 @@ import {
 } from '../shared/scoring.ts';
 import type {
   BootstrapSnapshot,
+  ConnectedClientInfo,
   Exercise,
   GradeLevel,
   Soldier,
 } from '../shared/types.ts';
+import {CommanderAlertCenter} from './CommanderAlertCenter.tsx';
+import {CommanderHeatmap} from './CommanderHeatmap.tsx';
+import {CommanderLiveProgress} from './CommanderLiveProgress.tsx';
 
 const COMPANY_LINE_COLORS = [
-  '#1F6B3B',
-  '#1D5B8C',
-  '#B91C1C',
-  '#C6942D',
-  '#6D28D9',
-  '#0F766E',
+  'var(--chart-series-1)',
+  'var(--chart-series-2)',
+  'var(--chart-series-3)',
+  'var(--chart-series-4)',
+  'var(--chart-series-5)',
+  'var(--chart-series-6)',
 ];
 
 interface CompanyExerciseCell {
@@ -68,6 +68,8 @@ interface ExerciseCompanyLinePoint {
 interface DashboardViewProps {
   data: BootstrapSnapshot;
   canEdit: boolean;
+  activeClients: ConnectedClientInfo[];
+  wsConnected: boolean;
   onNavigate: (tab: string) => void;
   onSelectSoldier: (soldier: Soldier) => void;
 }
@@ -75,6 +77,8 @@ interface DashboardViewProps {
 export const DashboardView: React.FC<DashboardViewProps> = ({
   data,
   canEdit,
+  activeClients,
+  wsConnected,
   onNavigate,
   onSelectSoldier,
 }) => {
@@ -119,11 +123,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activePeriodicInfo = activeSession ? periodicOrdinals.get(activeSession.id) : undefined;
 
   const companies = useMemo(() => data.units.filter((u) => u.type === 'company'), [data.units]);
-  const unitMap = useMemo(() => new Map(data.units.map((u) => [u.id, u.name])), [data.units]);
-  const exerciseMap = useMemo(
-    () => new Map(data.exercises.map((e) => [e.id, e])),
-    [data.exercises]
-  );
 
   const metrics = useMemo(() => {
     const sessionResults = activeSession
@@ -150,9 +149,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       soldier: Soldier;
       grade: GradeLevel;
       avgScore: number;
-      failedExercises: Array<{name: string; display: string}>;
-      decliningCount: number;
-      isDecliningOverall: boolean;
     }> = [];
 
     for (const s of data.soldiers) {
@@ -160,25 +156,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const ev = evaluateOverallSoldierGrade(s, sRes, data.exercises);
       gradeCounts[ev.grade]++;
 
-      const failedExercises = sRes
-        .filter((r) => !r.isExempt && r.grade === 'khong_dat')
-        .map((r) => ({
-          name: exerciseMap.get(r.exerciseId)?.name || r.exerciseId,
-          display: r.displayValue || '—',
-        }));
-
-      const prog = analyzeSoldierProgression(s, data.sessions, data.results, data.exercises);
-      const decliningCount = prog.exerciseProgressions.filter(
-        (p) => p.points.length >= 2 && p.trend === 'declined'
-      ).length;
-
       soldierEvaluations.push({
         soldier: s,
         grade: ev.grade,
         avgScore: ev.avgScore,
-        failedExercises,
-        decliningCount,
-        isDecliningOverall: prog.overallTrend === 'declined',
       });
     }
 
@@ -321,26 +302,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return point;
     });
 
-    // Priority attention list: Chưa đạt first, then Tạm miễn / Miễn môn, then declining trend
-    const attentionList = soldierEvaluations
-      .filter(
-        (e) =>
-          e.grade === 'khong_dat' ||
-          e.soldier.healthCategory === 'tam_mien' ||
-          e.soldier.exemptExerciseIds.length > 0 ||
-          e.isDecliningOverall
-      )
-      .sort((a, b) => {
-        const priority = (x: typeof a) =>
-          x.grade === 'khong_dat'
-            ? 0
-            : x.soldier.healthCategory === 'tam_mien' || x.soldier.exemptExerciseIds.length > 0
-              ? 1
-              : 2;
-        return priority(a) - priority(b);
-      })
-      .slice(0, 10);
-
     return {
       totalSoldiers: data.soldiers.length,
       testedCount,
@@ -353,17 +314,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       companyChart,
       maxCompanyTested,
       exerciseCompanyLines,
-      attentionList,
     };
   }, [
     activeSession,
     companies,
     data.exercises,
     data.results,
-    data.sessions,
     data.settings.passRateTarget,
     data.soldiers,
-    exerciseMap,
   ]);
 
   const upcomingSessions = useMemo(
@@ -558,6 +516,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Live LAN Field Scoring Progress Board */}
+      <CommanderLiveProgress
+        data={data}
+        activeSession={activeSession}
+        activeClients={activeClients}
+        wsConnected={wsConnected}
+        canEdit={canEdit}
+        onNavigate={onNavigate}
+      />
 
       {/* 5-Tiêu chuẩn Performance Breakdown Strip */}
       {metrics.categoryCards.length > 0 && (
@@ -1090,22 +1058,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   bottom: filteredExerciseLines.length > 6 ? 26 : 6,
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
                 <XAxis
                   dataKey="exerciseName"
                   interval={0}
                   angle={filteredExerciseLines.length > 6 ? -18 : 0}
                   textAnchor={filteredExerciseLines.length > 6 ? 'end' : 'middle'}
                   height={filteredExerciseLines.length > 6 ? 62 : 32}
-                  tick={{fontSize: 11.5, fill: '#4A2F24'}}
-                  axisLine={{stroke: '#DDD0B1'}}
-                  tickLine={{stroke: '#DDD0B1'}}
+                  tick={{fontSize: 11.5, fill: 'var(--chart-axis-text)'}}
+                  axisLine={{stroke: 'var(--chart-grid)'}}
+                  tickLine={{stroke: 'var(--chart-grid)'}}
                 />
                 <YAxis
                   domain={[0, 100]}
                   ticks={[0, 20, 40, 60, 80, 100]}
                   tickFormatter={(v) => `${v}%`}
-                  tick={{fontSize: 11.5, fill: '#6B4E3D'}}
+                  tick={{fontSize: 11.5, fill: 'var(--chart-axis-muted)'}}
                   axisLine={false}
                   tickLine={false}
                   width={44}
@@ -1191,13 +1159,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {exerciseLineMetric === 'passRate' && (
                   <ReferenceLine
                     y={data.settings.passRateTarget}
-                    stroke="#7C1D1B"
+                    stroke="var(--chart-crimson)"
                     strokeDasharray="4 4"
                     strokeWidth={1.5}
                     label={{
                       value: `Chỉ tiêu ${data.settings.passRateTarget}%`,
                       position: 'insideTopRight',
-                      fill: '#7C1D1B',
+                      fill: 'var(--chart-crimson)',
                       fontSize: 11,
                       fontWeight: 600,
                     }}
@@ -1215,8 +1183,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       name={comp.name}
                       stroke={color}
                       strokeWidth={2.5}
-                      dot={{r: 4, strokeWidth: 2, fill: '#FFFFFF', stroke: color}}
-                      activeDot={{r: 6, strokeWidth: 2, fill: color, stroke: '#FFFFFF'}}
+                      dot={{r: 4, strokeWidth: 2, fill: 'var(--chart-dot-stroke)', stroke: color}}
+                      activeDot={{r: 6, strokeWidth: 2, fill: color, stroke: 'var(--chart-dot-stroke)'}}
                       connectNulls
                       isAnimationActive={false}
                     />
@@ -1226,11 +1194,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="monotone"
                   dataKey={exerciseLineMetric === 'passRate' ? 'unitPassRate' : 'unitGoodRate'}
                   name="TB toàn đơn vị"
-                  stroke="#6B4E3D"
+                  stroke="var(--chart-unit-avg)"
                   strokeWidth={1.75}
                   strokeDasharray="5 4"
-                  dot={{r: 2.5, fill: '#6B4E3D', strokeWidth: 0}}
-                  activeDot={{r: 4.5, fill: '#6B4E3D'}}
+                  dot={{r: 2.5, fill: 'var(--chart-unit-avg)', strokeWidth: 0}}
+                  activeDot={{r: 4.5, fill: 'var(--chart-unit-avg)'}}
                   connectNulls
                   isAnimationActive={false}
                 />
@@ -1240,133 +1208,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </div>
 
-      {/* Attention Table: Failed Exercises, Medical Exemptions, or Declining Performance */}
-      <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#DDD0B1] flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-base font-bold text-[#3A1B12]">
-              Quân nhân cần chú ý (Chưa đạt, Miễn giảm hoặc Giảm phong độ)
-            </h3>
-            <p className="text-xs text-[#6B4E3D]">
-              Bấm vào từng quân nhân để mở chi tiết biểu đồ 12 nội dung và biện pháp huấn luyện đề xuất
-            </p>
-          </div>
-          <span className="text-xs font-mono tabular-nums text-[#6B4E3D]">
-            {metrics.attentionList.length} trường hợp
-          </span>
-        </div>
+      {/* Unit × Exercise Weakness Heatmap with Drill-down */}
+      <CommanderHeatmap
+        data={data}
+        activeSession={activeSession}
+        onSelectSoldier={onSelectSoldier}
+      />
 
-        {metrics.attentionList.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6B4E3D]">
-            Toàn đơn vị hiện không có quân nhân chưa đạt, tạm miễn hoặc giảm phong độ trong đợt này.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#6B4E3D]">
-                  <th className="py-2.5 px-4">Mã QN</th>
-                  <th className="py-2.5 px-4">Họ và tên</th>
-                  <th className="py-2.5 px-4">Đơn vị</th>
-                  <th className="py-2.5 px-4">Sức khỏe</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap">Xếp loại đợt này</th>
-                  <th className="py-2.5 px-4">Nội dung cần lưu ý & Ghi chú</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EDE4CE] text-sm">
-                {metrics.attentionList.map(
-                  ({soldier, grade, failedExercises, decliningCount, isDecliningOverall}) => {
-                    const exemptNames = soldier.exemptExerciseIds
-                      .map((id) => exerciseMap.get(id)?.name)
-                      .filter(Boolean);
-
-                    return (
-                      <tr
-                        key={soldier.id}
-                        onClick={() => onSelectSoldier(soldier)}
-                        className="hover:bg-[#F4ECD8] cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[#6B4E3D] whitespace-nowrap">
-                          {soldier.code}
-                        </td>
-                        <td className="py-2.5 px-4 whitespace-nowrap">
-                          <span className="font-medium text-[#3A1B12]">{soldier.fullName}</span>
-                          <span className="text-xs text-[#6B4E3D] ml-2">· {soldier.rank}</span>
-                        </td>
-                        <td className="py-2.5 px-4 text-xs text-[#6B4E3D] whitespace-nowrap">
-                          {unitMap.get(soldier.companyId) || '—'}
-                          {soldier.platoonId ? ` / ${unitMap.get(soldier.platoonId)}` : ''}
-                        </td>
-                        <td className="py-2.5 px-4 text-xs whitespace-nowrap">
-                          <span
-                            className={
-                              soldier.healthCategory === 'tam_mien'
-                                ? 'text-[#B91C1C] font-medium'
-                                : soldier.healthCategory === 'loai_1'
-                                  ? 'text-[#1F6B3B]'
-                                  : 'text-[#9A6700] font-medium'
-                            }
-                          >
-                            {HEALTH_CATEGORY_LABELS[soldier.healthCategory]}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-4 text-xs font-semibold whitespace-nowrap">
-                          <span
-                            className={
-                              grade === 'khong_dat'
-                                ? 'text-[#B91C1C]'
-                                : grade === 'mien'
-                                  ? 'text-[#9A6700]'
-                                  : grade === 'gioi'
-                                    ? 'text-[#1F6B3B]'
-                                    : grade === 'kha'
-                                      ? 'text-[#1D5B8C]'
-                                      : 'text-[#9A6700]'
-                            }
-                          >
-                            {GRADE_LABELS[grade]}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-4 text-xs text-[#4A2F24] max-w-md">
-                          {failedExercises.length > 0 ? (
-                            <span className="text-[#B91C1C]">
-                              Chưa đạt {failedExercises.length} môn:{' '}
-                              {failedExercises
-                                .slice(0, 3)
-                                .map((f) => `${f.name} (${f.display})`)
-                                .join(', ')}
-                              {failedExercises.length > 3
-                                ? ` +${failedExercises.length - 3} môn khác`
-                                : ''}
-                            </span>
-                          ) : soldier.healthCategory === 'tam_mien' ? (
-                            <span>
-                              Tạm miễn toàn bộ nội dung
-                              {soldier.healthNote ? ` · ${soldier.healthNote}` : ''}
-                            </span>
-                          ) : exemptNames.length > 0 ? (
-                            <span>
-                              Miễn {exemptNames.join(', ')}
-                              {soldier.healthNote ? ` · ${soldier.healthNote}` : ''}
-                            </span>
-                          ) : isDecliningOverall ? (
-                            <span className="inline-flex items-center gap-1 text-[#B91C1C]">
-                              <TrendingDown className="w-3.5 h-3.5 shrink-0" />
-                              Giảm thành tích ở {decliningCount} môn qua các đợt gần đây
-                            </span>
-                          ) : (
-                            <span>{soldier.healthNote || 'Cần theo dõi rèn luyện bổ trợ'}</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  }
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Regression, Re-test & Medical Recovery Alert Center */}
+      <CommanderAlertCenter
+        data={data}
+        activeSession={activeSession}
+        onSelectSoldier={onSelectSoldier}
+      />
     </div>
   );
 };

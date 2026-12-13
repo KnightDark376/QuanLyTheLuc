@@ -22,6 +22,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 import {api} from '../lib/api.ts';
@@ -48,7 +49,9 @@ import type {
   HealthCategory,
   Soldier,
 } from '../shared/types.ts';
+import {BulkRosterImportModal} from './BulkRosterImportModal.tsx';
 import {SoldierCompareModal} from './SoldierCompareModal.tsx';
+import {SoldierRadarCard} from './SoldierRadarCard.tsx';
 
 interface RosterViewProps {
   data: BootstrapSnapshot;
@@ -106,8 +109,9 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
 
-  // Export state
+  // Export / Import state
   const [exporting, setExporting] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   // Create/Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -380,15 +384,26 @@ export const RosterView: React.FC<RosterViewProps> = ({
           </button>
 
           {canEdit && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              disabled={companies.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Thêm quân nhân
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(true)}
+                disabled={companies.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#C9B37E] hover:bg-[#FBF6E8] disabled:opacity-45 text-[#3A1B12] text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="w-4 h-4 text-[#7C1D1B]" />
+                Nhập Excel / CSV
+              </button>
+              <button
+                type="button"
+                onClick={openCreateModal}
+                disabled={companies.length === 0}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-50 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Thêm quân nhân
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -759,6 +774,17 @@ export const RosterView: React.FC<RosterViewProps> = ({
               </div>
             )}
 
+            {/* Individual Soldier Fitness Radar Chart + Progression Deltas */}
+            {soldierDetailHistory.progression &&
+              soldierDetailHistory.progression.exerciseProgressions.length > 0 && (
+                <SoldierRadarCard
+                  soldier={selectedSoldier}
+                  data={data}
+                  standardSetId={chartStandardSetId}
+                  exerciseProgressions={soldierDetailHistory.progression.exerciseProgressions}
+                />
+              )}
+
             {/* Dedicated Chart Per Exercise with Threshold Reference Lines & Unit Average */}
             {soldierDetailHistory.progression &&
               soldierDetailHistory.progression.exerciseProgressions.length > 0 && (
@@ -800,7 +826,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
                   {/* Shared Chart Legend */}
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3.5 py-2 bg-[#FBF6E8] border border-[#EDE4CE] rounded-lg text-xs text-[#4A2F24]">
                     <span className="inline-flex items-center gap-2 font-medium text-[#3A1B12]">
-                      <span className="inline-block w-5 h-0.5 bg-[#7C1D1B]" />
+                      <span
+                        className="inline-block w-5 h-0.5"
+                        style={{backgroundColor: 'var(--chart-crimson)'}}
+                      />
                       Quân nhân
                     </span>
                     <span className="inline-flex items-center gap-2 font-medium text-[#334155]">
@@ -909,10 +938,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                 data={prog.points}
                                 margin={{top: 12, right: 66, left: 4, bottom: 4}}
                               >
-                                <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" />
+                                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                                 <XAxis
                                   dataKey="dateLabel"
-                                  tick={{fontSize: 11, fill: '#6B4E3D'}}
+                                  tick={{fontSize: 11, fill: 'var(--chart-axis-muted)'}}
                                   padding={{left: 18, right: 18}}
                                   interval={0}
                                 />
@@ -925,7 +954,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                     prog.exercise.unit !== 'lan' &&
                                     prog.exercise.unit !== 'dat_khong_dat'
                                   }
-                                  tick={{fontSize: 11, fill: '#6B4E3D'}}
+                                  tick={{fontSize: 11, fill: 'var(--chart-axis-muted)'}}
                                   width={52}
                                   tickFormatter={(v) =>
                                     formatAxisTickValue(Number(v), prog.exercise.unit, yAxis.step)
@@ -971,39 +1000,39 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                   <>
                                     <ReferenceLine
                                       y={std.gioiThreshold}
-                                      stroke="#15803D"
+                                      stroke="var(--chart-gioi)"
                                       strokeDasharray="3 3"
                                       strokeWidth={1.25}
                                       label={{
                                         value: `G ${formatStandardThreshold(std.gioiThreshold, prog.exercise.unit)}`,
                                         position: 'right',
-                                        fill: '#15803D',
+                                        fill: 'var(--chart-gioi)',
                                         fontSize: 10,
                                         fontWeight: 600,
                                       }}
                                     />
                                     <ReferenceLine
                                       y={std.khaThreshold}
-                                      stroke="#1D5B8C"
+                                      stroke="var(--chart-kha)"
                                       strokeDasharray="3 3"
                                       strokeWidth={1.25}
                                       label={{
                                         value: `K ${formatStandardThreshold(std.khaThreshold, prog.exercise.unit)}`,
                                         position: 'right',
-                                        fill: '#1D5B8C',
+                                        fill: 'var(--chart-kha)',
                                         fontSize: 10,
                                         fontWeight: 600,
                                       }}
                                     />
                                     <ReferenceLine
                                       y={std.datThreshold}
-                                      stroke="#B45309"
+                                      stroke="var(--chart-dat)"
                                       strokeDasharray="3 3"
                                       strokeWidth={1.25}
                                       label={{
                                         value: `Đ ${formatStandardThreshold(std.datThreshold, prog.exercise.unit)}`,
                                         position: 'right',
-                                        fill: '#B45309',
+                                        fill: 'var(--chart-dat)',
                                         fontSize: 10,
                                         fontWeight: 600,
                                       }}
@@ -1016,16 +1045,16 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                   type="linear"
                                   dataKey="unitAvgRawValue"
                                   name="TB toàn đơn vị"
-                                  stroke="#475569"
+                                  stroke="var(--chart-unit-avg)"
                                   strokeWidth={1.75}
                                   strokeDasharray="5 3"
                                   dot={{
                                     r: 3,
-                                    fill: '#FFFFFF',
-                                    stroke: '#475569',
+                                    fill: 'var(--chart-dot-stroke)',
+                                    stroke: 'var(--chart-unit-avg)',
                                     strokeWidth: 1.5,
                                   }}
-                                  activeDot={{r: 4.5, fill: '#475569'}}
+                                  activeDot={{r: 4.5, fill: 'var(--chart-unit-avg)'}}
                                   connectNulls
                                   isAnimationActive={false}
                                 />
@@ -1035,15 +1064,15 @@ export const RosterView: React.FC<RosterViewProps> = ({
                                   type="linear"
                                   dataKey="rawValue"
                                   name="Quân nhân"
-                                  stroke="#7C1D1B"
+                                  stroke="var(--chart-crimson)"
                                   strokeWidth={2.5}
                                   dot={{
                                     r: 4,
-                                    fill: '#7C1D1B',
-                                    stroke: '#FFFFFF',
+                                    fill: 'var(--chart-crimson)',
+                                    stroke: 'var(--chart-dot-stroke)',
                                     strokeWidth: 1.5,
                                   }}
-                                  activeDot={{r: 6, fill: '#7C1D1B'}}
+                                  activeDot={{r: 6, fill: 'var(--chart-crimson)'}}
                                   isAnimationActive={false}
                                 />
                               </LineChart>
@@ -1327,6 +1356,18 @@ export const RosterView: React.FC<RosterViewProps> = ({
           data={data}
           initialSoldierIds={compareIds}
           onClose={() => setCompareModalOpen(false)}
+        />
+      )}
+
+      {/* Bulk Excel/CSV Roster Import Modal */}
+      {importModalOpen && (
+        <BulkRosterImportModal
+          units={data.units}
+          existingSoldiers={data.soldiers}
+          currentUser={currentUser}
+          onClose={() => setImportModalOpen(false)}
+          onImported={onMutated}
+          onToast={onToast}
         />
       )}
     </div>

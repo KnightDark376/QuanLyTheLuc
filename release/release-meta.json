@@ -1,10 +1,10 @@
 {
-  "version": "1.0.0",
-  "buildId": "v1.0.0-20261213114034",
-  "builtAt": "2026-12-13T11:41:03.216Z",
-  "frontendBundle": "/assets/index-Bkyi19Xj.js",
+  "version": "1.1.1",
+  "buildId": "v1.1.1-20261213140807",
+  "builtAt": "2026-12-13T14:08:43.728Z",
+  "frontendBundle": "/assets/index-D5lrwdN2.js",
   "exeFileName": "QuanLyTheLuc-TSQCB.exe",
-  "downloadExeFileName": "QuanLyTheLuc-TSQCB-v1.0.0-20261213114034.exe",
-  "sizeBytes": 90074112,
-  "sha256": "35be481a4c1f7999bfd92d63aeb808896a14258708ca8f087a152458b9ef920d"
+  "downloadExeFileName": "QuanLyTheLuc-TSQCB-v1.1.1-20261213140807.exe",
+  "sizeBytes": 90677248,
+  "sha256": "6c24a6647a1ec85ffb588d474f474cf37730c03b6c53d61b529e4983bf00c3d4"
 }

@@ -23,8 +23,11 @@
     <script>
       (function () {
         try {
-          if (localStorage.getItem('tsqcb_theme') === 'dark') {
+          var t = localStorage.getItem('tsqcb_theme');
+          if (t === 'dark') {
             document.documentElement.classList.add('dark');
+          } else if (t === 'sunlight') {
+            document.documentElement.classList.add('sunlight');
           }
         } catch (e) {}
       })();

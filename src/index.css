@@ -18,6 +18,29 @@
   --color-gold: #F5D67B;
 }
 
+:root {
+  --chart-grid: #E7DCC0;
+  --chart-polar-grid: #DDD0B1;
+  --chart-axis-text: #4A2F24;
+  --chart-axis-muted: #6B4E3D;
+  --chart-crimson: #7C1D1B;
+  --chart-gioi: #15803D;
+  --chart-kha: #1D5B8C;
+  --chart-dat: #B45309;
+  --chart-unit-avg: #475569;
+  --chart-dot-stroke: #FFFFFF;
+  --chart-series-1: #1F6B3B;
+  --chart-series-2: #1D5B8C;
+  --chart-series-3: #B91C1C;
+  --chart-series-4: #C6942D;
+  --chart-series-5: #6D28D9;
+  --chart-series-6: #0F766E;
+  --chart-compare-1: #7C1D1B;
+  --chart-compare-2: #1D5B8C;
+  --chart-compare-3: #B7791F;
+  --chart-compare-4: #1F6B3B;
+}
+
 @layer base {
   html, body {
     font-family: var(--font-sans);
@@ -61,6 +84,28 @@
     --color-ink-muted: #B2A89B;
     --color-line: #313744;
     --color-crimson-soft: rgba(196, 69, 64, 0.18);
+
+    /* High-contrast Night-Ops chart palette (WCAG AA >= 4.5:1 on #1B1F27) */
+    --chart-grid: #333A4A;
+    --chart-polar-grid: #434C61;
+    --chart-axis-text: #EFEAE1;
+    --chart-axis-muted: #C2B9AC;
+    --chart-crimson: #F87171;
+    --chart-gioi: #4ADE80;
+    --chart-kha: #60A5FA;
+    --chart-dat: #FBBF24;
+    --chart-unit-avg: #CBD5E1;
+    --chart-dot-stroke: #1B1F27;
+    --chart-series-1: #4ADE80;
+    --chart-series-2: #60A5FA;
+    --chart-series-3: #F87171;
+    --chart-series-4: #FBBF24;
+    --chart-series-5: #C084FC;
+    --chart-series-6: #2DD4BF;
+    --chart-compare-1: #F87171;
+    --chart-compare-2: #60A5FA;
+    --chart-compare-3: #FBBF24;
+    --chart-compare-4: #4ADE80;
   }
 
   html.dark,
@@ -76,7 +121,8 @@
 
   html.dark .bg-white:not(.keep-light),
   html.dark .bg-white\/95:not(.keep-light),
-  html.dark .bg-\[\#FFFDF8\]:not(.keep-light) {
+  html.dark .bg-\[\#FFFDF8\]:not(.keep-light),
+  html.dark .bg-\[\#FFFDF4\]:not(.keep-light) {
     background-color: #1B1F27 !important;
   }
 
@@ -84,12 +130,17 @@
   html.dark .bg-\[\#FBF7EC\],
   html.dark .bg-\[\#FBF8EE\],
   html.dark .bg-\[\#F5EEDB\],
-  html.dark .bg-\[\#FFFBF0\] {
+  html.dark .bg-\[\#FFFBF0\],
+  html.dark .bg-\[\#F8F4EA\] {
     background-color: #232833 !important;
   }
 
   html.dark .bg-\[\#EDE2C6\],
-  html.dark .bg-\[\#E9DEC0\] {
+  html.dark .bg-\[\#E9DEC0\],
+  html.dark .bg-\[\#EFE7D3\],
+  html.dark .bg-\[\#EDE4CE\],
+  html.dark .bg-\[\#EAE0C5\],
+  html.dark .bg-\[\#E6D9B8\] {
     background-color: #272D39 !important;
   }
 
@@ -100,18 +151,43 @@
     --tw-gradient-to: #1A1E29 !important;
   }
 
-  /* Soft semantic callout surfaces */
+  /* Soft semantic callout & heatmap surfaces */
   html.dark .bg-\[\#FEF2F2\] {
-    background-color: rgba(185, 28, 28, 0.18) !important;
+    background-color: rgba(185, 28, 28, 0.2) !important;
   }
 
-  html.dark .bg-\[\#F0FDF4\] {
-    background-color: rgba(22, 163, 74, 0.16) !important;
+  html.dark .bg-\[\#FEE2E2\] {
+    background-color: rgba(220, 38, 38, 0.24) !important;
+  }
+
+  html.dark .bg-\[\#FECACA\] {
+    background-color: rgba(239, 68, 68, 0.34) !important;
+  }
+
+  html.dark .bg-\[\#F0FDF4\],
+  html.dark .bg-\[\#ECFDF5\] {
+    background-color: rgba(22, 163, 74, 0.18) !important;
+  }
+
+  html.dark .bg-\[\#DCFCE7\] {
+    background-color: rgba(22, 163, 74, 0.24) !important;
+  }
+
+  html.dark .bg-\[\#BBF7D0\] {
+    background-color: rgba(34, 197, 94, 0.34) !important;
+  }
+
+  html.dark .bg-\[\#FEF3C7\] {
+    background-color: rgba(217, 119, 6, 0.22) !important;
+  }
+
+  html.dark .bg-\[\#FDE68A\] {
+    background-color: rgba(245, 158, 11, 0.32) !important;
   }
 
   html.dark .bg-\[\#7C1D1B\]\/8,
   html.dark .bg-\[\#F5E5DC\] {
-    background-color: rgba(239, 108, 102, 0.16) !important;
+    background-color: rgba(239, 108, 102, 0.18) !important;
   }
 
   /* Interactive hover & focus surface fills */
@@ -119,6 +195,8 @@
   html.dark .hover\:bg-\[\#FBF6E8\]:hover,
   html.dark .hover\:bg-\[\#FBF7EC\]:hover,
   html.dark .hover\:bg-\[\#EDE2C6\]:hover,
+  html.dark .hover\:bg-\[\#EDE4CE\]:hover,
+  html.dark .hover\:bg-\[\#EFE7D3\]:hover,
   html.dark .hover\:bg-\[\#EAE0C5\]:hover,
   html.dark .hover\:bg-\[\#FFFDF8\]:hover,
   html.dark .hover\:bg-\[\#F5E5DC\]:hover,
@@ -127,8 +205,18 @@
     background-color: #2C3240 !important;
   }
 
-  html.dark .hover\:bg-\[\#FEE2E2\]:hover {
-    background-color: rgba(239, 68, 68, 0.22) !important;
+  html.dark .hover\:bg-\[\#FEE2E2\]:hover,
+  html.dark .hover\:bg-\[\#FECACA\]:hover {
+    background-color: rgba(239, 68, 68, 0.32) !important;
+  }
+
+  html.dark .hover\:bg-\[\#DCFCE7\]:hover,
+  html.dark .hover\:bg-\[\#BBF7D0\]:hover {
+    background-color: rgba(34, 197, 94, 0.34) !important;
+  }
+
+  html.dark .hover\:bg-\[\#FDE68A\]:hover {
+    background-color: rgba(245, 158, 11, 0.34) !important;
   }
 
   html.dark .focus\:bg-white:focus {
@@ -140,6 +228,10 @@
   html.dark .border-\[\#C9B37E\],
   html.dark .border-\[\#D5C5A3\],
   html.dark .border-\[\#E2D4B4\],
+  html.dark .border-\[\#E2D4B7\],
+  html.dark .border-\[\#E6D9B8\],
+  html.dark .border-\[\#E7DCC0\],
+  html.dark .border-\[\#DFD2B4\],
   html.dark .border-\[\#B9A47A\],
   html.dark .border-\[\#DFD2B4\]\/80 {
     border-color: #313744 !important;
@@ -156,12 +248,45 @@
     border-color: #272C37 !important;
   }
 
-  html.dark .border-\[\#FECACA\] {
-    border-color: rgba(248, 113, 113, 0.35) !important;
+  html.dark .border-\[\#FECACA\],
+  html.dark .border-\[\#FCA5A5\] {
+    border-color: rgba(248, 113, 113, 0.42) !important;
   }
 
-  html.dark .border-\[\#BBF7D0\] {
-    border-color: rgba(74, 222, 128, 0.35) !important;
+  html.dark .border-\[\#BBF7D0\],
+  html.dark .border-\[\#86EFAC\] {
+    border-color: rgba(74, 222, 128, 0.42) !important;
+  }
+
+  html.dark .border-\[\#FCD34D\],
+  html.dark .border-\[\#F59E0B\] {
+    border-color: rgba(251, 191, 36, 0.48) !important;
+  }
+
+  /* Legend strokes & semantic borders on dark surfaces */
+  html.dark .border-\[\#15803D\],
+  html.dark .border-\[\#1F6B3B\] {
+    border-color: #4ADE80 !important;
+  }
+
+  html.dark .border-\[\#1D5B8C\] {
+    border-color: #60A5FA !important;
+  }
+
+  html.dark .border-\[\#B45309\] {
+    border-color: #FBBF24 !important;
+  }
+
+  html.dark .border-\[\#475569\] {
+    border-color: #CBD5E1 !important;
+  }
+
+  html.dark .border-\[\#6B4E3D\] {
+    border-color: #C2B9AC !important;
+  }
+
+  html.dark .border-\[\#B91C1C\] {
+    border-color: #F87171 !important;
   }
 
   html.dark .focus\:border-\[\#7C1D1B\]:focus {
@@ -183,21 +308,26 @@
   html.dark .text-\[\#7A5E4A\],
   html.dark .text-\[\#856A56\],
   html.dark .text-\[\#8C6D3F\] {
-    color: #B2A89B !important;
+    color: #C2B9AC !important;
   }
 
   html.dark .text-\[\#869288\],
   html.dark .text-\[\#B8A689\] {
-    color: #848B98 !important;
+    color: #9CA3AF !important;
   }
 
   /* High-contrast crimson & semantic rating colors on dark surfaces */
   html.dark .text-\[\#7C1D1B\] {
-    color: #F28379 !important;
+    color: #F87171 !important;
   }
 
-  html.dark .text-\[\#1F6B3B\] {
+  html.dark .text-\[\#1F6B3B\],
+  html.dark .text-\[\#15803D\] {
     color: #4ADE80 !important;
+  }
+
+  html.dark .text-\[\#14532D\] {
+    color: #86EFAC !important;
   }
 
   html.dark .text-\[\#1D5B8C\] {
@@ -205,13 +335,25 @@
   }
 
   html.dark .text-\[\#9A6700\],
-  html.dark .text-\[\#A87412\] {
+  html.dark .text-\[\#A87412\],
+  html.dark .text-\[\#B45309\],
+  html.dark .hover\:text-\[\#9A6700\]:hover {
     color: #FBBF24 !important;
+  }
+
+  html.dark .text-\[\#92400E\],
+  html.dark .text-\[\#78350F\] {
+    color: #FDE68A !important;
   }
 
   html.dark .text-\[\#B91C1C\],
   html.dark .hover\:text-\[\#B91C1C\]:hover {
     color: #F87171 !important;
+  }
+
+  html.dark .text-\[\#7F1D1D\],
+  html.dark .text-\[\#991B1B\] {
+    color: #FCA5A5 !important;
   }
 
   /* Keep dark text inside gold highlight buttons/pills */
@@ -236,7 +378,7 @@
 
   html.dark input::placeholder,
   html.dark textarea::placeholder {
-    color: #7D8596;
+    color: #8B93A5;
   }
 
   html.dark select option {
@@ -244,23 +386,40 @@
     color: #F1EDE4;
   }
 
-  /* Recharts SVG & tooltip dark adaptation */
+  /* Recharts Cartesian & Polar SVG + tooltip dark adaptation */
   html.dark .recharts-cartesian-grid line {
-    stroke: #2E3442 !important;
+    stroke: #333A4A !important;
+  }
+
+  html.dark .recharts-polar-grid-concentric-polygon,
+  html.dark .recharts-polar-grid-concentric-circle,
+  html.dark .recharts-polar-grid-angle line {
+    stroke: #434C61 !important;
   }
 
   html.dark .recharts-cartesian-axis-line,
   html.dark .recharts-cartesian-axis-tick-line {
-    stroke: #3A4152 !important;
+    stroke: #434C61 !important;
   }
 
   html.dark .recharts-cartesian-axis-tick-value,
   html.dark .recharts-cartesian-axis-tick text {
-    fill: #C2B9AC !important;
+    fill: #D6CFC3 !important;
+  }
+
+  html.dark .recharts-polar-angle-axis-tick-value,
+  html.dark .recharts-polar-angle-axis-tick text {
+    fill: #F1EDE4 !important;
+    font-weight: 600;
+  }
+
+  html.dark .recharts-polar-radius-axis-tick-value,
+  html.dark .recharts-polar-radius-axis-tick text {
+    fill: #B2A89B !important;
   }
 
   html.dark .recharts-legend-item-text {
-    color: #D8D1C6 !important;
+    color: #EFEAE1 !important;
   }
 
   html.dark .recharts-default-tooltip {
@@ -275,7 +434,139 @@
   }
 
   html.dark .recharts-tooltip-item {
-    color: #E5E0D7 !important;
+    color: #EFEAE1 !important;
+  }
+
+  /* ==========================================================================
+     Outdoor Sunlight High-Contrast Mode (WCAG AAA >= 7:1 for Field Testing)
+     Pure white canvas, pitch black ink, crisp dark borders, high-visibility grades.
+     ========================================================================== */
+  html.sunlight {
+    color-scheme: light;
+    --color-canvas: #FFFFFF;
+    --color-surface: #FFFFFF;
+    --color-surface-subtle: #F3F4F6;
+    --color-ink: #000000;
+    --color-ink-muted: #1F2937;
+    --color-line: #111827;
+
+    --chart-grid: #9CA3AF;
+    --chart-polar-grid: #6B7280;
+    --chart-axis-text: #000000;
+    --chart-axis-muted: #111827;
+    --chart-crimson: #991B1B;
+    --chart-gioi: #14532D;
+    --chart-kha: #1E3A8A;
+    --chart-dat: #78350F;
+    --chart-unit-avg: #111827;
+    --chart-dot-stroke: #FFFFFF;
+    --chart-series-1: #14532D;
+    --chart-series-2: #1E3A8A;
+    --chart-series-3: #991B1B;
+    --chart-series-4: #92400E;
+    --chart-series-5: #5B21B6;
+    --chart-series-6: #115E59;
+    --chart-compare-1: #7F1D1D;
+    --chart-compare-2: #1E3A8A;
+    --chart-compare-3: #78350F;
+    --chart-compare-4: #14532D;
+  }
+
+  html.sunlight,
+  html.sunlight body {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  html.sunlight .bg-\[\#F4ECD8\],
+  html.sunlight .bg-\[\#FBF6E8\],
+  html.sunlight .bg-\[\#FBF7EC\],
+  html.sunlight .bg-\[\#FBF8EE\],
+  html.sunlight .bg-\[\#FFFDF8\],
+  html.sunlight .bg-\[\#FFFDF4\],
+  html.sunlight .bg-\[\#F8F4EA\] {
+    background-color: #FFFFFF !important;
+  }
+
+  html.sunlight .bg-\[\#EDE2C6\],
+  html.sunlight .bg-\[\#E9DEC0\],
+  html.sunlight .bg-\[\#EFE7D3\] {
+    background-color: #E5E7EB !important;
+  }
+
+  html.sunlight .border-\[\#DDD0B1\],
+  html.sunlight .border-\[\#C9B37E\],
+  html.sunlight .border-\[\#D5C5A3\],
+  html.sunlight .border-\[\#E2D4B4\],
+  html.sunlight .border-\[\#EDE4CE\],
+  html.sunlight .border-\[\#F0E6CE\] {
+    border-color: #1F2937 !important;
+  }
+
+  html.sunlight .divide-\[\#EDE4CE\] > :not(:last-child),
+  html.sunlight .divide-\[\#DDD0B1\] > :not(:last-child) {
+    border-color: #374151 !important;
+  }
+
+  html.sunlight .text-\[\#3A1B12\],
+  html.sunlight .text-\[\#4A2F24\],
+  html.sunlight .text-\[\#334155\] {
+    color: #000000 !important;
+  }
+
+  html.sunlight .text-\[\#6B4E3D\],
+  html.sunlight .text-\[\#7A5E4A\],
+  html.sunlight .text-\[\#856A56\],
+  html.sunlight .text-\[\#869288\] {
+    color: #1F2937 !important;
+    font-weight: 500;
+  }
+
+  html.sunlight .text-\[\#1F6B3B\] {
+    color: #14532D !important;
+    font-weight: 700 !important;
+  }
+
+  html.sunlight .text-\[\#1D5B8C\] {
+    color: #1E3A8A !important;
+    font-weight: 700 !important;
+  }
+
+  html.sunlight .text-\[\#9A6700\],
+  html.sunlight .text-\[\#A87412\] {
+    color: #78350F !important;
+    font-weight: 700 !important;
+  }
+
+  html.sunlight .text-\[\#B91C1C\],
+  html.sunlight .text-\[\#7C1D1B\] {
+    color: #7F1D1D !important;
+    font-weight: 700 !important;
+  }
+
+  html.sunlight input:not([type="checkbox"]):not([type="radio"]),
+  html.sunlight select,
+  html.sunlight textarea {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    border-width: 2px !important;
+    font-weight: 600 !important;
+  }
+
+  html.sunlight .recharts-cartesian-grid line {
+    stroke: #9CA3AF !important;
+  }
+
+  html.sunlight .recharts-cartesian-axis-tick text,
+  html.sunlight .recharts-polar-angle-axis-tick text {
+    fill: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  html.sunlight .recharts-polar-radius-axis-tick text {
+    fill: #1F2937 !important;
+    font-weight: 600 !important;
   }
 }
 

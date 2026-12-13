@@ -675,13 +675,13 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{top: 8, right: 20, left: -10, bottom: 0}}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" vertical={false} />
-                  <XAxis dataKey="name" tick={{fontSize: 11, fill: '#6B4E3D'}} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                  <XAxis dataKey="name" tick={{fontSize: 11, fill: 'var(--chart-axis-muted)'}} />
                   <YAxis
                     domain={[0, 100]}
                     ticks={[0, 25, 50, 75, 100]}
                     unit="%"
-                    tick={{fontSize: 12, fill: '#6B4E3D'}}
+                    tick={{fontSize: 12, fill: 'var(--chart-axis-muted)'}}
                   />
                   <Tooltip
                     contentStyle={{fontSize: '12px', borderRadius: '6px', borderColor: '#DDD0B1'}}
@@ -697,7 +697,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   <Line
                     type="linear"
                     dataKey="Tỷ lệ Đạt (%)"
-                    stroke="#7C1D1B"
+                    stroke="var(--chart-crimson)"
                     strokeWidth={2.5}
                     dot={{r: 4}}
                     isAnimationActive={false}
@@ -705,7 +705,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   <Line
                     type="linear"
                     dataKey="Khá – Giỏi (%)"
-                    stroke="#A87412"
+                    stroke="var(--chart-dat)"
                     strokeWidth={2}
                     dot={{r: 4}}
                     isAnimationActive={false}
@@ -791,10 +791,10 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   data={exerciseBreakdown.items}
                   margin={{top: 8, right: 12, left: -12, bottom: 28}}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
                   <XAxis
                     dataKey="shortName"
-                    tick={{fontSize: 10, fill: '#6B4E3D'}}
+                    tick={{fontSize: 10, fill: 'var(--chart-axis-muted)'}}
                     interval={0}
                     angle={-24}
                     textAnchor="end"
@@ -804,7 +804,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                     domain={[0, 100]}
                     ticks={[0, 25, 50, 75, 100]}
                     unit="%"
-                    tick={{fontSize: 11, fill: '#6B4E3D'}}
+                    tick={{fontSize: 11, fill: 'var(--chart-axis-muted)'}}
                   />
                   <Tooltip
                     contentStyle={{fontSize: '12px', borderRadius: '6px', borderColor: '#DDD0B1'}}
@@ -821,14 +821,14 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   <Bar
                     dataKey="passRate"
                     name="Tỷ lệ Đạt (%)"
-                    fill="#7C1D1B"
+                    fill="var(--chart-crimson)"
                     radius={[3, 3, 0, 0]}
                     isAnimationActive={false}
                   />
                   <Bar
                     dataKey="gioiRate"
                     name="Tỷ lệ Giỏi (%)"
-                    fill="#1F6B3B"
+                    fill="var(--chart-gioi)"
                     radius={[3, 3, 0, 0]}
                     isAnimationActive={false}
                   />

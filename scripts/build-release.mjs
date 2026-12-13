@@ -277,8 +277,10 @@ async function main() {
   }
   const requiredUiMarkers = [
     'TRƯỜNG SĨ QUAN CÔNG BINH',
-    'Chế độ hiển thị Sáng / Tối',
-    'Thẻ quân nhân',
+    'Nắng gắt',
+    'Trạm 1 môn',
+    'Khóa biên bản',
+    'Bản đồ nhiệt điểm yếu',
     'Quét bằng Camera iPhone',
   ];
   for (const marker of requiredUiMarkers) {

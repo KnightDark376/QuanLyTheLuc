@@ -1,8 +1,8 @@
-# BẢN THUYẾT MINH KỸ THUẬT ỨNG DỤNG (APPLICATION SPECIFICATION) — PHIÊN BẢN v1.0.0
+# BẢN THUYẾT MINH KỸ THUẬT ỨNG DỤNG (APPLICATION SPECIFICATION) — PHIÊN BẢN v1.1.0
 
 - **Tên hệ thống:** Phần mềm Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
 - **Đơn vị thụ hưởng:** Trường Sĩ quan Công binh (229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`)
-- **Phiên bản phát hành:** `v1.0.0` (`QuanLyTheLuc-TSQCB.exe`)
+- **Phiên bản phát hành:** `v1.1.0` (`QuanLyTheLuc-TSQCB.exe`)
 - **Phạm vi tài liệu:** Trình bày xuyên suốt quy trình kỹ thuật phần mềm từ **Phân tích Yêu cầu (Requirements)** → **Thiết kế Hệ thống (Design)** → **Cài đặt Mã nguồn (Code)** → **Kiểm thử, Đóng gói & Phát hành (Release)**.
 
 ---
@@ -157,8 +157,8 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 ### 3.3. Danh mục giao diện lập trình Backend API (`server.ts`)
 - **Xác thực:** `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`.
 - **Dữ liệu tổng hợp & LAN:** `GET /api/bootstrap` (trả toàn bộ snapshot tối ưu tốc độ), `GET /api/lan-info`.
-- **Đơn vị & Quân nhân:** `POST/PUT/DELETE /api/units`, `POST/PUT/DELETE /api/soldiers` (kiểm tra phạm vi Đại đội đối với vai trò `officer`).
-- **Đợt kiểm tra & Nhập điểm:** `POST/PUT/DELETE /api/sessions`, `POST /api/results/batch` (ghi hàng loạt trong Transaction, tự chấm xếp loại bằng bộ tiêu chuẩn của đợt).
+- **Đơn vị & Quân nhân:** `POST/PUT/DELETE /api/units`, `POST/PUT/DELETE /api/soldiers` (kiểm tra phạm vi Đại đội đối với vai trò `officer`), `POST /api/soldiers/bulk` (nhập hàng loạt tối đa 500 quân nhân từ Excel/CSV trong một Transaction SQLite nguyên tử).
+- **Đợt kiểm tra & Nhập điểm:** `POST/PUT/DELETE /api/sessions`, `POST /api/sessions/:id/lock` (Chỉ huy khóa/mở khóa biên bản, cưỡng chế mã `423 Locked` đối với mọi thao tác sửa/xóa khi đã khóa), `POST /api/results/batch` (ghi hàng loạt trong Transaction, tự chấm xếp loại bằng bộ tiêu chuẩn của đợt, kết hợp hàng đợi ngoại tuyến `localStorage` phía client).
 - **Sổ sức khỏe:** `POST /api/health-logs` (ghi nhật ký đồng thời cập nhật tức thì bảng `soldiers`).
 - **Bộ tiêu chuẩn & Nội dung:** `POST/PUT /api/exercises`, `POST/PUT/DELETE /api/standard-sets`, `PUT /api/standards`.
 - **Quản trị & Sao lưu:** `GET/POST/DELETE /api/users`, `PUT /api/settings`, `POST /api/admin/seed-sample`, `GET /api/admin/backup`, `POST /api/admin/restore`.
@@ -194,6 +194,9 @@ Thay vì yêu cầu đơn vị cài đặt Node.js hay dùng công cụ đóng g
 - **Chống chạy trùng tiến trình (`checkExistingInstance`):** Nếu máy chủ đã đang chạy trên cổng 3000 mà người dùng nhấp đúp lần nữa, tệp `.exe` tự nhận biết và mở ngay cửa sổ ứng dụng đang chạy thay vì báo lỗi chiếm cổng.
 - **Tự động mở cửa sổ Desktop (`openDesktopWindow`):** Tự động dò tìm Microsoft Edge hoặc Google Chrome có sẵn trên Windows để khởi mở ở chế độ ứng dụng độc lập (`--app=http://127.0.0.1:3000 --window-size=1360,860`) kết hợp cơ chế tự xóa bộ nhớ đệm cũ khi nâng cấp, mang lại trải nghiệm như phần mềm Windows thuần túy và luôn hiển thị đúng giao diện phiên bản mới nhất.
 
-### 4.4. Quy chuẩn phát hành phiên bản v1.0.0 & Định hướng nâng cấp
-- **Đóng gói bàn giao:** Toàn bộ sản phẩm phát hành nằm gọn trong thư mục `release/`, bao gồm tệp thực thi `QuanLyTheLuc-TSQCB.exe` cùng đầy đủ 3 bộ tài liệu song song định dạng `.md` và `.pdf` (`RELEASE_NOTES`, `USER_MANUAL`, `THUYET_MINH_UNG_DUNG`) và tệp `HUONG_DAN_NHANH.txt`.
-- **Định hướng phiên bản kế tiếp (v1.1.0+):** Hỗ trợ nhập danh sách quân nhân hàng loạt từ tệp Excel mẫu có sẵn của đơn vị, tùy biến mẫu in phiếu đánh giá cá nhân theo từng học viên cuối khóa, và bổ sung nhật ký kiểm toán thao tác (Audit Log) cho Chỉ huy tra cứu lịch sử chỉnh sửa điểm.
+### 4.4. Quy chuẩn phát hành phiên bản v1.1.0 & Cải tiến kiến trúc
+- **Đóng gói bàn giao:** Toàn bộ sản phẩm phát hành nằm gọn trong thư mục `release/`, bao gồm tệp thực thi `QuanLyTheLuc-TSQCB.exe` phiên bản `v1.1.0` (kèm tệp `release-meta.json` chứa mã `Build ID` và mã kiểm chứng `SHA-256`), đầy đủ 3 bộ tài liệu song song định dạng `.md` và `.pdf` (`RELEASE_NOTES`, `USER_MANUAL`, `THUYET_MINH_UNG_DUNG`) và tệp `HUONG_DAN_NHANH.txt`.
+- **Nâng cấp trọng tâm trong v1.1.0:**
+  - Bổ sung cột `is_locked`, `locked_at`, `locked_by` vào bảng `sessions` với cơ chế tự động di trú an toàn (`PRAGMA table_info`) không làm mất dữ liệu từ `v1.0.0`.
+  - Bổ sung bộ công cụ trực quan hóa Chỉ huy (`CommanderLiveProgress`, `CommanderHeatmap`, `CommanderAlertCenter`, `SoldierRadarCard`) và bộ tác nghiệp thao trường (`Trạm 1 môn`, `FieldStopwatchPanel` theo đồng hồ thời gian thực chống trôi giờ khi khóa màn hình iPhone, bộ đếm `+1/-1`, hàng đợi ngoại tuyến `offlineQueue.ts`, nhập hàng loạt `importRosterExcel.ts` dùng `read-excel-file`, và giao diện `Nắng gắt` chuẩn tương phản cao WCAG AAA).
+  - Cải thiện quy trình tự nâng cấp `.exe` trên Windows với hồ sơ trình duyệt Edge/Chrome độc lập theo thư mục dữ liệu và cơ chế tự chọn cổng dự phòng khi máy chủ cũ đang chạy.

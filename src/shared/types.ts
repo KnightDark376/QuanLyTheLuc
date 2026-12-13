@@ -14,6 +14,8 @@ export type GradeLevel = 'gioi' | 'kha' | 'dat' | 'khong_dat' | 'mien' | 'chua_n
 
 export type SessionStatus = 'scheduled' | 'active' | 'completed';
 
+export type AppTheme = 'light' | 'dark' | 'sunlight';
+
 export interface AuthUser {
   id: string;
   username: string;
@@ -100,6 +102,25 @@ export interface TestSession {
   notes: string;
   createdBy: string;
   createdAt: string;
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
+}
+
+export interface BulkSoldierInput {
+  code: string;
+  fullName: string;
+  rank: string;
+  position?: string;
+  birthYear: number;
+  birthDate?: string;
+  gender: Gender;
+  companyId: string;
+  platoonId?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  healthCategory?: HealthCategory;
+  healthNote?: string;
 }
 
 export interface TestResult {

@@ -15,6 +15,7 @@ import {
   Share,
   Smartphone,
   Sun,
+  SunMedium,
   Users,
   WifiOff,
   X,
@@ -31,6 +32,7 @@ import {ApiError, api, getAuthToken, setAuthToken} from './lib/api.ts';
 import {useOnlineStatus, usePWAInstall} from './lib/usePWAInstall.ts';
 import {ROLE_LABELS} from './shared/scoring.ts';
 import type {
+  AppTheme,
   AuthUser,
   BootstrapSnapshot,
   ConnectedClientInfo,
@@ -69,23 +71,29 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
+  const [scoringSessionId, setScoringSessionId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [iosInstallModalOpen, setIosInstallModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+  const [theme, setTheme] = useState<AppTheme>(() => {
     try {
-      return window.localStorage.getItem('tsqcb_theme') === 'dark' ? 'dark' : 'light';
+      const stored = window.localStorage.getItem('tsqcb_theme');
+      if (stored === 'dark' || stored === 'sunlight') return stored;
+      return 'light';
     } catch {
       return 'light';
     }
   });
 
   useEffect(() => {
-    const isDark = theme === 'dark';
-    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('sunlight', theme === 'sunlight');
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', isDark ? '#541312' : '#7C1D1B');
+      themeColorMeta.setAttribute(
+        'content',
+        theme === 'dark' ? '#541312' : theme === 'sunlight' ? '#5B1312' : '#7C1D1B'
+      );
     }
     try {
       window.localStorage.setItem('tsqcb_theme', theme);
@@ -634,28 +642,37 @@ export default function App() {
               </button>
             )}
 
-            {/* Compact Light/Dark Switcher on Mobile/Tablet (< lg) */}
+            {/* Compact 3-Way Theme Cycle on Mobile/Tablet (< lg): Sáng -> Nắng gắt -> Tối */}
             <button
               type="button"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              title={theme === 'dark' ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
-              aria-label="Chuyển đổi giao diện Sáng / Tối"
+              onClick={() =>
+                setTheme((prev) =>
+                  prev === 'light' ? 'sunlight' : prev === 'sunlight' ? 'dark' : 'light'
+                )
+              }
+              title="Chuyển đổi giao diện Sáng / Nắng gắt / Tối"
+              aria-label="Chuyển đổi giao diện Sáng / Nắng gắt / Tối"
               className="lg:hidden min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-black/25 hover:bg-black/35 border border-[#F5D67B]/40 text-[#FFF8E7] text-xs font-medium rounded-lg transition-colors shrink-0 cursor-pointer"
             >
-              {theme === 'dark' ? (
+              {theme === 'sunlight' ? (
                 <>
-                  <Sun className="w-3.5 h-3.5 text-[#F5D67B]" />
-                  <span>Sáng</span>
+                  <SunMedium className="w-3.5 h-3.5 text-[#F5D67B]" />
+                  <span>Nắng gắt</span>
                 </>
-              ) : (
+              ) : theme === 'dark' ? (
                 <>
                   <Moon className="w-3.5 h-3.5 text-[#F5D67B]" />
                   <span>Tối</span>
                 </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#F5D67B]" />
+                  <span>Sáng</span>
+                </>
               )}
             </button>
 
-            {/* Desktop Address, Phone & Light/Dark Mode Toggle right below */}
+            {/* Desktop Address, Phone & 3-Way Light/Dark/Sunlight Mode Toggle right below */}
             <div className="hidden lg:flex flex-col items-end justify-center gap-1 text-right">
               <div className="flex items-center gap-1.5 text-xs xl:text-[13px] font-medium text-white leading-snug whitespace-nowrap">
                 <MapPin className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" />
@@ -668,7 +685,7 @@ export default function App() {
               <div
                 className="mt-0.5 inline-flex items-center gap-0.5 bg-black/25 border border-[#F5D67B]/35 rounded-md p-0.5"
                 role="group"
-                aria-label="Chế độ hiển thị Sáng / Tối"
+                aria-label="Chế độ hiển thị Sáng / Tối / Nắng gắt"
               >
                 <button
                   type="button"
@@ -696,6 +713,20 @@ export default function App() {
                   <Moon className="w-3 h-3 shrink-0" />
                   <span>Tối</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme('sunlight')}
+                  aria-pressed={theme === 'sunlight'}
+                  title="Tương phản cao ngoài trời nắng gắt thao trường"
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    theme === 'sunlight'
+                      ? 'bg-[#F5D67B] text-[#4A1210] shadow-xs'
+                      : 'text-[#F7E8D0]/85 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <SunMedium className="w-3 h-3 shrink-0" />
+                  <span>Nắng gắt</span>
+                </button>
               </div>
             </div>
           </div>
@@ -718,6 +749,8 @@ export default function App() {
                 <DashboardView
                   data={snapshot}
                   canEdit={canEdit}
+                  activeClients={activeClients}
+                  wsConnected={wsConnected}
                   onNavigate={(tab) => setActiveTab(tab as NavTab)}
                   onSelectSoldier={(s) => {
                     setSelectedSoldier(s);
@@ -741,6 +774,8 @@ export default function App() {
                 <QuickScoreView
                   data={snapshot}
                   currentUser={currentUser}
+                  initialSessionId={scoringSessionId}
+                  wsConnected={wsConnected}
                   onMutated={fetchAllData}
                   onToast={showToast}
                 />
@@ -751,7 +786,10 @@ export default function App() {
                   data={snapshot}
                   currentUser={currentUser}
                   onMutated={fetchAllData}
-                  onOpenScoring={() => setActiveTab('scoring')}
+                  onOpenScoring={(sesId) => {
+                    if (sesId) setScoringSessionId(sesId);
+                    setActiveTab('scoring');
+                  }}
                   onToast={showToast}
                 />
               )}

@@ -1,11 +1,11 @@
-# GHI CHÚ PHÁT HÀNH (RELEASE NOTES) — PHIÊN BẢN v1.0.0
+# GHI CHÚ PHÁT HÀNH (RELEASE NOTES) — PHIÊN BẢN v1.1.1
 
 - **Tên phần mềm:** Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
 - **Đơn vị áp dụng:** Trường Sĩ quan Công binh (229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`)
-- **Phiên bản:** `v1.0.0` (Bản phát hành chính thức đầu tiên)
+- **Phiên bản:** `v1.1.1` (Bản vá Tối ưu Độ tương phản Chế độ Tối toàn diện trên nền tảng `v1.1.0`)
 - **Ngày phát hành:** 13/12/2026
 - **Nền tảng mục tiêu:** Windows 10 / Windows 11 (64-bit) — Tệp thực thi độc lập `QuanLyTheLuc-TSQCB.exe`
-- **Mô hình vận hành:** 100% nội bộ, miễn phí, lưu trữ SQLite cục bộ, đồng bộ thời gian thực qua mạng LAN / Wi-Fi
+- **Mô hình vận hành:** 100% nội bộ, miễn phí, lưu trữ SQLite cục bộ, đồng bộ thời gian thực qua mạng LAN / Wi-Fi (hỗ trợ cả iPhone / Android)
 
 ---
 
@@ -13,15 +13,42 @@
 
 | Tệp tin | Mô tả |
 | :--- | :--- |
-| `QuanLyTheLuc-TSQCB.exe` | Ứng dụng Desktop Windows 64-bit độc lập (tích hợp sẵn máy chủ nội bộ Express, giao diện React, cơ sở dữ liệu SQLite và kênh đồng bộ LAN WebSocket). Không cần cài Node.js hay phần mềm phụ trợ. |
-| `RELEASE_NOTES.md` / `.pdf` | Tài liệu Ghi chú Phát hành chính thức phiên bản `v1.0.0`. |
-| `USER_MANUAL.md` / `.pdf` | Tài liệu Hướng dẫn Sử dụng chi tiết cho 7 phân hệ và bảng giải thích đầy đủ toàn bộ chức năng, ký hiệu, quy ước chấm điểm. |
+| `QuanLyTheLuc-TSQCB.exe` | Ứng dụng Desktop Windows 64-bit độc lập phiên bản `v1.1.1` (tích hợp sẵn máy chủ Express, giao diện React, CSDL SQLite và WebSocket LAN). |
+| `RELEASE_NOTES.md` / `.pdf` | Tài liệu Ghi chú Phát hành chính thức phiên bản `v1.1.1`. |
+| `USER_MANUAL.md` / `.pdf` | Tài liệu Hướng dẫn Sử dụng chi tiết cho 7 phân hệ, quy trình tác nghiệp thao trường và bảng tra cứu ký hiệu. |
 | `THUYET_MINH_UNG_DUNG.md` / `.pdf` | Bản Thuyết minh Kỹ thuật ứng dụng đầy đủ từ Phân tích yêu cầu → Thiết kế hệ thống → Cài đặt mã nguồn → Kiểm thử, đóng gói & phát hành. |
 | `HUONG_DAN_NHANH.txt` | Hướng dẫn khởi chạy nhanh (mở trực tiếp bằng Notepad trên Windows). |
 
 ---
 
-## 2. Tính năng chính trong phiên bản v1.0.0
+## 2. Cải tiến trong bản vá v1.1.1 (Độ tương phản Chế độ Tối toàn diện)
+
+- **Biểu đồ Radar & 12 Biểu đồ thành tích cá nhân sắc nét ở Chế độ Tối:** Chuyển toàn bộ nhãn trục tọa độ cực (`Sức nhanh`, `Sức mạnh`, `Sức bền`, `Bài tập tổng hợp`, `Bơi`), đường đa giác, lưới mạng nhện, dải chú thích (`Quân nhân`, `TB toàn đơn vị`, `Mốc Giỏi / Khá / Đạt`) và nhãn đường tham chiếu sang hệ biến màu `--chart-*` thích ứng tức thì 3 chế độ **Sáng / Tối / Nắng gắt**.
+- **Khắc phục triệt để các hộp chữ mờ trên nền tối:** Nâng tương phản đạt chuẩn WCAG AA (`≥ 4,5:1`) cho hộp **Biện pháp đề xuất** (xanh lá / đỏ / trung tính), các ô màu **Bản đồ nhiệt điểm yếu**, dải cảnh báo **Hàng đợi ngoại tuyến**, thông báo **Khóa biên bản** và toàn bộ biểu đồ Tổng quan / Phân tích / So sánh quân nhân.
+
+---
+
+## 3. Điểm mới nổi bật trong chuỗi phiên bản v1.1.x
+
+### 2.1. Trực quan hóa quản lý cho Chỉ huy
+- **Bảng theo dõi tiến độ chấm điểm trực tiếp LAN:** Hiển thị thanh tiến độ hoàn thành toàn đợt kiểm tra theo thời gian thực (`%` lượt môn và quân số đã chấm), tiến độ từng Đại đội, tình trạng từng trạm môn thi (đủ/còn thiếu bao nhiêu quân nhân) và danh sách cán bộ đang trực tuyến trong mạng LAN.
+- **Bản đồ nhiệt điểm yếu theo Đơn vị × Môn thi:** Ma trận trực quan chuyển đổi linh hoạt giữa cấp **Đại đội** / **Trung đội** và chỉ số **Tỷ lệ Đạt (%)** / **Khá – Giỏi (%)**. Mỗi ô hiển thị rõ cả phần trăm lẫn tỷ số thực tế; bấm vào bất kỳ ô nào sẽ mở ngay danh sách quân nhân **Chưa đạt** và **Chưa chấm** để bấm xem hồ sơ tức thì.
+- **Biểu đồ Radar thể lực cá nhân & Chênh lệch tiến bộ:** Trong hồ sơ chi tiết từng quân nhân, tự động quy đổi thành tích các nhóm thể lực về thang chuẩn `0–100` (mốc Đạt `60`, Khá `80`, Giỏi `≥ 90`), vẽ đa giác đối chiếu **Đợt gần nhất vs Đợt trước** cùng bảng biến động tăng/giảm chi tiết từng môn.
+- **Trung tâm Cảnh báo tụt hạng & Nhắc tái kiểm tra:** Phân tách rõ 3 nhóm hành động: **Tụt hạng & Giảm phong độ** (đối chiếu tự động với đợt kiểm tra liền trước), **Cần tái kiểm tra** (liệt kê chính xác môn chưa đạt), và **Hạn miễn y tế** (cảnh báo quân nhân quá hạn hoặc sắp hết hạn dự kiến hồi phục trong 7 ngày tới).
+
+### 2.2. Nâng cấp Tác nghiệp Thao trường cho Cán bộ chấm điểm
+- **Chế độ Trạm kiểm tra 1 môn (`Trạm 1 môn`) & Bộ lọc "Chỉ hiện chưa chấm":** Tập trung chấm nhanh một nội dung duy nhất theo từng trạm ngoài thao trường; lọc gọn những quân nhân chưa có điểm và hỗ trợ 1 chạm đánh dấu **Miễn / Vắng**.
+- **Đồng hồ bấm giờ tốp chạy & Bộ đếm `+1` chạm tay:**
+  - Với các môn tính thời gian (`Giây`, `Phút:Giây`): tích hợp đồng hồ bấm giờ cho tốp từ 1–8 quân nhân dùng đồng hồ thời gian thực (`Date.now()` + `requestAnimationFrame`) giữ chuẩn xác ngay cả khi khóa màn hình iPhone; bấm **Chốt giờ** cạnh từng quân nhân để tự động điền đúng định dạng vào bảng điểm.
+  - Với các môn đếm số lần (`Lần` như Xà đơn, Xà kép, Nâng tạ): cung cấp nút cảm ứng lớn **`-1`** / **`+1`** (`≥ 48px`, phản hồi rung nhẹ) để đếm trực tiếp mà không cần mở bàn phím.
+- **Hàng đợi lưu đệm ngoại tuyến tự động khi mất Wi-Fi:** Nếu cán bộ di chuyển ra góc khuất mất sóng Wi-Fi trên thao trường, các điểm vừa chấm sẽ tự động lưu an toàn vào hàng đợi cục bộ của thiết bị và tự đẩy đồng bộ lên máy chủ ngay khi có sóng Wi-Fi LAN trở lại (kèm nút **Đồng bộ ngay**).
+- **Nhập danh sách quân nhân hàng loạt từ Excel / CSV:** Tích hợp nút **Nhập Excel / CSV** ngay trong phân hệ Hồ sơ quân nhân kèm **Tải file mẫu (.xlsx)**, tự động ánh xạ Đại đội/Trung đội, kiểm tra trùng mã và lỗi dữ liệu trên bảng xem trước rồi ghi nguyên tử tối đa 500 quân nhân/lần.
+- **Khóa biên bản đợt kiểm tra (Quyền Chỉ huy):** Chỉ huy có thể bấm **Khóa biên bản** trên màn hình Lịch kiểm tra để chốt kết quả chính thức; máy chủ cưỡng chế từ chối mọi yêu cầu sửa điểm/xóa đợt (`HTTP 423 Locked`) từ tất cả thiết bị LAN cho tới khi Chỉ huy mở khóa.
+- **Chế độ Tương phản cao ngoài trời nắng gắt (`Nắng gắt`):** Nâng cấp bộ chuyển giao diện trên thanh tiêu đề thành 3 chế độ **`Sáng | Tối | Nắng gắt`** (đạt độ tương phản WCAG AAA `≥ 7:1`: nền trắng tinh, chữ đen đậm, viền sắc nét, dễ đọc rõ dưới ánh nắng trực tiếp).
+
+---
+
+## 3. Nền tảng tính năng cốt lõi kế thừa từ v1.0.0
 
 ### 2.1. Phân hệ Tổng quan
 - Hiển thị bộ lọc theo **Đợt kiểm tra**, tự động gắn nhãn **Bộ tiêu chuẩn áp dụng** và thứ tự lần kiểm tra định kỳ trong tháng (ví dụ: *Định kỳ Tháng 12/2026 — Lần 2*).

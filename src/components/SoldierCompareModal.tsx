@@ -29,7 +29,12 @@ interface SoldierCompareModalProps {
   onClose: () => void;
 }
 
-const COMPARE_COLORS = ['#7C1D1B', '#1D5B8C', '#B7791F', '#1F6B3B'];
+const COMPARE_COLORS = [
+  'var(--chart-compare-1)',
+  'var(--chart-compare-2)',
+  'var(--chart-compare-3)',
+  'var(--chart-compare-4)',
+];
 
 const GRADE_TEXT_COLORS: Record<GradeLevel, string> = {
   gioi: 'text-[#1F6B3B] font-semibold',
@@ -467,10 +472,10 @@ export const SoldierCompareModal: React.FC<SoldierCompareModalProps> = ({
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={gradeChartData} margin={{top: 8, right: 12, left: -12, bottom: 20}}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                       <XAxis
                         dataKey="exercise"
-                        tick={{fontSize: 10, fill: '#6B4E3D'}}
+                        tick={{fontSize: 10, fill: 'var(--chart-axis-muted)'}}
                         interval={0}
                         angle={-15}
                         textAnchor="end"
@@ -482,7 +487,7 @@ export const SoldierCompareModal: React.FC<SoldierCompareModalProps> = ({
                         ticks={[0, 1, 2, 3]}
                         interval={0}
                         width={60}
-                        tick={{fontSize: 10, fill: '#6B4E3D'}}
+                        tick={{fontSize: 10, fill: 'var(--chart-axis-muted)'}}
                         tickFormatter={(v) => {
                           const n = Number(v);
                           if (n === 3) return 'Giỏi (3)';
@@ -540,10 +545,10 @@ export const SoldierCompareModal: React.FC<SoldierCompareModalProps> = ({
                         data={focusedExerciseChartData}
                         margin={{top: 8, right: 12, left: 6, bottom: 20}}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E7DCC0" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                         <XAxis
                           dataKey="name"
-                          tick={{fontSize: 11, fill: '#6B4E3D'}}
+                          tick={{fontSize: 11, fill: 'var(--chart-axis-muted)'}}
                           interval={0}
                         />
                         <YAxis
@@ -555,7 +560,7 @@ export const SoldierCompareModal: React.FC<SoldierCompareModalProps> = ({
                             activeFocusedExercise.unit !== 'lan' &&
                             activeFocusedExercise.unit !== 'dat_khong_dat'
                           }
-                          tick={{fontSize: 10, fill: '#6B4E3D'}}
+                          tick={{fontSize: 10, fill: 'var(--chart-axis-muted)'}}
                           width={54}
                           tickFormatter={(v) =>
                             formatAxisTickValue(

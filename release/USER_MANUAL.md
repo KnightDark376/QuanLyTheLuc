@@ -1,9 +1,9 @@
-# HƯỚNG DẪN SỬ DỤNG PHẦN MỀM (USER MANUAL) — PHIÊN BẢN v1.0.0
+# HƯỚNG DẪN SỬ DỤNG PHẦN MỀM (USER MANUAL) — PHIÊN BẢN v1.1.0
 
 - **Tên phần mềm:** Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
 - **Địa chỉ đơn vị:** 229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`
 - **Đối tượng sử dụng:** Chỉ huy đơn vị, Cán bộ huấn luyện / Quân y, Người xem báo cáo
-- **Phiên bản áp dụng:** `v1.0.0` (`QuanLyTheLuc-TSQCB.exe` — Windows 64-bit)
+- **Phiên bản áp dụng:** `v1.1.0` (`QuanLyTheLuc-TSQCB.exe` — Windows 64-bit)
 
 ---
 
@@ -195,6 +195,23 @@ Hệ thống tích hợp sẵn **4 Bộ tiêu chuẩn** (*Tiêu chuẩn cho Họ
    - Chỉnh sửa Tên đơn vị cấp trên, Tên đơn vị và **Chỉ tiêu tỷ lệ Đạt (%)**.
    - Bấm **Tải bản sao lưu JSON** để sao lưu toàn bộ dữ liệu ra tệp `.json` cất vào USB dự phòng.
    - Bấm **Khôi phục từ tệp JSON** để phục hồi toàn bộ dữ liệu trên máy chủ mới.
+
+### 4.8. Tính năng Nâng cao cho Chỉ huy & Tác nghiệp Thao trường (Mới từ v1.1.0)
+1. **Theo dõi tiến độ chấm điểm trực tiếp & Bản đồ nhiệt điểm yếu (Phân hệ Tổng quan):**
+   - Khối **Tiến độ chấm điểm trực tiếp thao trường (LAN)** cập nhật tức thì phần trăm hoàn thành toàn đợt, từng Đại đội, từng trạm môn thi và danh sách cán bộ đang kết nối Wi-Fi LAN.
+   - **Bản đồ nhiệt điểm yếu (Đơn vị × Môn thi)** hỗ trợ chuyển đổi giữa cấp **Theo Đại đội** / **Theo Trung đội** và **Tỷ lệ Đạt (%)** / **Khá – Giỏi (%)**. Bấm vào bất kỳ ô nào để mở ngay danh sách quân nhân **Chưa đạt** và **Chưa chấm điểm** của ô đó.
+   - **Trung tâm Cảnh báo tụt hạng & Nhắc tái kiểm tra** phân chia 3 thẻ rõ ràng: *Tụt hạng*, *Cần tái kiểm tra*, và *Hạn miễn y tế* (tự cảnh báo quân nhân quá hạn hoặc sắp hết hạn hồi phục trong 7 ngày).
+2. **Biểu đồ Radar thể lực & Nhập danh sách quân nhân hàng loạt từ Excel (Phân hệ Hồ sơ quân nhân):**
+   - Khi mở hồ sơ chi tiết một quân nhân, hệ thống hiển thị **Biểu đồ Radar cân bằng thể lực** đối chiếu đa giác **Đợt gần nhất vs Đợt trước** theo thang `0–100` (mốc Đạt `60`) kèm bảng biến động tăng/giảm từng môn.
+   - Bấm **Nhập Excel / CSV** → chọn **Tải file mẫu** (`Mau_Nhap_Quan_Nhan_TSQCB.xlsx`) → điền danh sách (tối đa 500 quân nhân/lần) → chọn file để hệ thống kiểm tra trùng mã và đơn vị trên bảng xem trước trước khi lưu nguyên tử.
+3. **Chế độ Trạm 1 môn, Đồng hồ bấm giờ tốp chạy, Bộ đếm `+1` & Lưu đệm ngoại tuyến (Phân hệ Nhập điểm nhanh):**
+   - Chọn chế độ **`Trạm 1 môn`** để tập trung chấm duy nhất 1 nội dung kiểm tra; bật nút **Chỉ hiện chưa chấm** để lọc gọn các quân nhân còn thiếu điểm.
+   - Với môn chạy/bơi tính giờ: sử dụng **Đồng hồ bấm giờ tốp chạy** ngay phía trên danh sách (chọn tốp 1–8 người → bấm **Bắt đầu** → chạm **Chốt giờ** cạnh từng quân nhân để điền thẳng kết quả vào ô điểm).
+   - Với môn đếm số lần (`Xà đơn`, `Xà kép`, `Nâng tạ`): chạm trực tiếp nút **`+1`** / **`-1`** cỡ lớn thay vì gõ bàn phím.
+   - Nếu mất Wi-Fi ngoài bãi tập khi bấm **Lưu bảng điểm**, dữ liệu được tự động giữ an toàn trong **Hàng đợi lưu đệm ngoại tuyến** và tự đẩy đồng bộ lên máy chủ LAN ngay khi có sóng trở lại.
+4. **Khóa biên bản đợt kiểm tra & Chế độ Tương phản cao ngoài trời nắng gắt:**
+   - Trong phân hệ **Lịch kiểm tra**, Chỉ huy bấm **Khóa biên bản** để niêm phong kết quả chính thức (mọi thiết bị LAN chuyển sang chế độ chỉ đọc đối với đợt đã khóa cho tới khi Chỉ huy bấm **Mở khóa**).
+   - Trên thanh tiêu đề (cả máy tính lẫn iPhone/Android), chọn chế độ **`Nắng gắt`** để chuyển sang giao diện tương phản cao WCAG AAA (nền trắng tinh, chữ đen đậm, viền sắc nét) dễ quan sát dưới ánh nắng mặt trời.
 
 ---
 

@@ -619,11 +619,189 @@ app.post('/api/soldiers', requireAuth, requireRoles('commander', 'officer'), (re
   broadcastEvent({
     type: 'sync:refresh',
     entity: 'soldiers',
+    actorId: req.user!.id,
     actorName: req.user!.fullName,
     summary: `Thêm hồ sơ ${rank} ${fullName}`,
     timestamp: now,
   });
   res.status(201).json({id});
+});
+
+app.post('/api/soldiers/bulk', requireAuth, requireRoles('commander', 'officer'), (req: AuthedRequest, res) => {
+  const {soldiers} = req.body as {soldiers?: Array<Record<string, unknown>>};
+  if (!Array.isArray(soldiers) || soldiers.length === 0) {
+    res.status(400).json({error: 'Danh sách quân nhân nhập vào trống hoặc không hợp lệ.'});
+    return;
+  }
+  if (soldiers.length > 500) {
+    res.status(400).json({error: 'Mỗi lần nhập tối đa 500 quân nhân để bảo đảm hiệu năng.'});
+    return;
+  }
+
+  const validUnits = new Map(
+    (db.prepare('SELECT id, type, parent_id FROM units').all() as Array<{id: string; type: string; parent_id: string | null}>).map(
+      (u) => [u.id, u]
+    )
+  );
+  const existingCodes = new Set(
+    (db.prepare('SELECT UPPER(code) as code FROM soldiers').all() as Array<{code: string}>).map((r) => r.code)
+  );
+
+  const now = new Date().toISOString();
+  const seenBatchCodes = new Set<string>();
+  const prepared: Array<{
+    id: string;
+    code: string;
+    fullName: string;
+    rank: string;
+    position: string;
+    birthYear: number;
+    birthDate: string;
+    gender: string;
+    companyId: string;
+    platoonId: string | null;
+    heightCm: number | null;
+    weightKg: number | null;
+    healthCategory: string;
+    healthNote: string;
+  }> = [];
+  const skipped: Array<{rowIndex: number; code: string; reason: string}> = [];
+
+  for (let i = 0; i < soldiers.length; i++) {
+    const b = soldiers[i] || {};
+    const code = String(b.code || '').trim().toUpperCase().slice(0, 40);
+    const fullName = String(b.fullName || '').trim().slice(0, 120);
+    const rank = String(b.rank || 'Binh nhất').trim().slice(0, 60) || 'Binh nhất';
+    const position = String(b.position || 'Chiến sĩ').trim().slice(0, 80);
+    const rawBirthDate = typeof b.birthDate === 'string' ? b.birthDate.trim() : '';
+    const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate) ? rawBirthDate : '';
+    const birthYear = birthDate ? Number(birthDate.slice(0, 4)) : Number(b.birthYear);
+    const gender = b.gender === 'nu' ? 'nu' : 'nam';
+    const companyId = String(b.companyId || '').trim();
+    const rawPlatoonId = b.platoonId ? String(b.platoonId).trim() : null;
+    const heightCm =
+      b.heightCm !== null && b.heightCm !== '' && b.heightCm !== undefined && Number.isFinite(Number(b.heightCm))
+        ? Number(b.heightCm)
+        : null;
+    const weightKg =
+      b.weightKg !== null && b.weightKg !== '' && b.weightKg !== undefined && Number.isFinite(Number(b.weightKg))
+        ? Number(b.weightKg)
+        : null;
+    const healthCategory = ['loai_1', 'loai_2', 'loai_3', 'tam_mien'].includes(String(b.healthCategory))
+      ? String(b.healthCategory)
+      : 'loai_1';
+    const healthNote = String(b.healthNote || '').trim().slice(0, 240);
+
+    if (!code || !fullName || Number.isNaN(birthYear) || birthYear < 1960 || birthYear > 2012) {
+      skipped.push({rowIndex: i + 1, code: code || `(dòng ${i + 1})`, reason: 'Thiếu mã QN, họ tên hoặc năm sinh không hợp lệ.'});
+      continue;
+    }
+
+    const compUnit = validUnits.get(companyId);
+    if (!compUnit || compUnit.type !== 'company') {
+      skipped.push({rowIndex: i + 1, code, reason: 'Không tìm thấy Đại đội hợp lệ.'});
+      continue;
+    }
+
+    if (req.user!.role === 'officer' && req.user!.companyId && req.user!.companyId !== companyId) {
+      skipped.push({rowIndex: i + 1, code, reason: 'Ngoài phạm vi Đại đội được phân công.'});
+      continue;
+    }
+
+    let platoonId: string | null = null;
+    if (rawPlatoonId) {
+      const pUnit = validUnits.get(rawPlatoonId);
+      if (pUnit && pUnit.type === 'platoon' && pUnit.parent_id === companyId) {
+        platoonId = rawPlatoonId;
+      }
+    }
+
+    if (existingCodes.has(code) || seenBatchCodes.has(code)) {
+      skipped.push({rowIndex: i + 1, code, reason: 'Trùng mã quân nhân.'});
+      continue;
+    }
+
+    seenBatchCodes.add(code);
+    prepared.push({
+      id: generateId('sol'),
+      code,
+      fullName,
+      rank,
+      position,
+      birthYear,
+      birthDate,
+      gender,
+      companyId,
+      platoonId,
+      heightCm,
+      weightKg,
+      healthCategory,
+      healthNote,
+    });
+  }
+
+  if (prepared.length === 0) {
+    res.status(400).json({
+      error: 'Không có dòng quân nhân hợp lệ nào để nhập.',
+      insertedCount: 0,
+      skipped,
+    });
+    return;
+  }
+
+  const insertStmt = db.prepare(`
+    INSERT INTO soldiers (
+      id, code, full_name, rank, position, birth_year, birth_date, gender,
+      company_id, platoon_id, height_cm, weight_kg,
+      health_category, exempt_exercise_ids, health_note, active, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 1, ?, ?)
+  `);
+
+  db.exec('BEGIN');
+  try {
+    for (const s of prepared) {
+      insertStmt.run(
+        s.id,
+        s.code,
+        s.fullName,
+        s.rank,
+        s.position,
+        s.birthYear,
+        s.birthDate,
+        s.gender,
+        s.companyId,
+        s.platoonId,
+        s.heightCm,
+        s.weightKg,
+        s.healthCategory,
+        s.healthNote,
+        now,
+        now
+      );
+    }
+    db.exec('COMMIT');
+  } catch {
+    db.exec('ROLLBACK');
+    res.status(500).json({error: 'Lỗi khi lưu danh sách quân nhân vào cơ sở dữ liệu.'});
+    return;
+  }
+
+  const actorLabel = req.user!.rank ? `${req.user!.rank} ${req.user!.fullName}` : req.user!.fullName;
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'soldiers',
+    actorId: req.user!.id,
+    actorName: actorLabel,
+    summary: `Nhập hàng loạt ${prepared.length} quân nhân từ bảng tính`,
+    timestamp: now,
+  });
+
+  res.status(201).json({
+    ok: true,
+    insertedCount: prepared.length,
+    skippedCount: skipped.length,
+    skipped,
+  });
 });
 
 app.put('/api/soldiers/:id', requireAuth, requireRoles('commander', 'officer'), (req: AuthedRequest, res) => {
@@ -753,11 +931,15 @@ app.post('/api/sessions', requireAuth, requireRoles('commander', 'officer'), (re
 
 app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), (req: AuthedRequest, res) => {
   const id = String(req.params.id);
-  const existing = db.prepare('SELECT standard_set_id FROM sessions WHERE id = ?').get(id) as
-    | {standard_set_id: string}
+  const existing = db.prepare('SELECT standard_set_id, is_locked FROM sessions WHERE id = ?').get(id) as
+    | {standard_set_id: string; is_locked: number}
     | undefined;
   if (!existing) {
     res.status(404).json({error: 'Không tìm thấy đợt kiểm tra.'});
+    return;
+  }
+  if (Number(existing.is_locked || 0) === 1) {
+    res.status(423).json({error: 'Biên bản đợt kiểm tra đã được Chỉ huy khóa. Cần mở khóa trước khi chỉnh sửa.'});
     return;
   }
 
@@ -796,6 +978,7 @@ app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), 
   broadcastEvent({
     type: 'sync:refresh',
     entity: 'sessions',
+    actorId: req.user!.id,
     actorName: req.user!.fullName,
     summary: `Cập nhật đợt kiểm tra: ${title}`,
     timestamp: new Date().toISOString(),
@@ -803,12 +986,57 @@ app.put('/api/sessions/:id', requireAuth, requireRoles('commander', 'officer'), 
   res.json({ok: true});
 });
 
+app.post('/api/sessions/:id/lock', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
+  const id = String(req.params.id);
+  const existing = db.prepare('SELECT id, title, status FROM sessions WHERE id = ?').get(id) as
+    | {id: string; title: string; status: string}
+    | undefined;
+  if (!existing) {
+    res.status(404).json({error: 'Không tìm thấy đợt kiểm tra.'});
+    return;
+  }
+
+  const locked = Boolean((req.body as Record<string, unknown>)?.locked);
+  const now = new Date().toISOString();
+  const actorLabel = req.user!.rank ? `${req.user!.rank} ${req.user!.fullName}` : req.user!.fullName;
+
+  if (locked) {
+    // Locking also marks the session as completed so records are sealed cleanly
+    db.prepare(
+      'UPDATE sessions SET is_locked = 1, locked_at = ?, locked_by = ?, status = ? WHERE id = ?'
+    ).run(now, actorLabel, 'completed', id);
+  } else {
+    db.prepare("UPDATE sessions SET is_locked = 0, locked_at = '', locked_by = '' WHERE id = ?").run(id);
+  }
+
+  broadcastEvent({
+    type: 'sync:refresh',
+    entity: 'sessions',
+    actorId: req.user!.id,
+    actorName: actorLabel,
+    summary: locked
+      ? `Đã khóa biên bản đợt "${existing.title}"`
+      : `Đã mở khóa biên bản đợt "${existing.title}"`,
+    timestamp: now,
+  });
+
+  res.json({ok: true, isLocked: locked, lockedAt: locked ? now : '', lockedBy: locked ? actorLabel : ''});
+});
+
 app.delete('/api/sessions/:id', requireAuth, requireRoles('commander'), (req: AuthedRequest, res) => {
   const id = String(req.params.id);
+  const existing = db.prepare('SELECT is_locked FROM sessions WHERE id = ?').get(id) as
+    | {is_locked: number}
+    | undefined;
+  if (existing && Number(existing.is_locked || 0) === 1) {
+    res.status(423).json({error: 'Biên bản đợt kiểm tra đang khóa. Vui lòng mở khóa trước khi xóa.'});
+    return;
+  }
   db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
   broadcastEvent({
     type: 'sync:refresh',
     entity: 'sessions',
+    actorId: req.user!.id,
     actorName: req.user!.fullName,
     summary: 'Đã xóa một đợt kiểm tra',
     timestamp: new Date().toISOString(),
@@ -836,9 +1064,19 @@ app.post('/api/results/batch', requireAuth, requireRoles('commander', 'officer')
   }
 
   const sessionRow = db
-    .prepare('SELECT standard_set_id FROM sessions WHERE id = ?')
-    .get(sessionId) as {standard_set_id: string} | undefined;
-  const sessionStandardSetId = sessionRow?.standard_set_id || getDefaultStandardSetId();
+    .prepare('SELECT standard_set_id, is_locked, title FROM sessions WHERE id = ?')
+    .get(sessionId) as {standard_set_id: string; is_locked: number; title: string} | undefined;
+  if (!sessionRow) {
+    res.status(404).json({error: 'Không tìm thấy đợt kiểm tra.'});
+    return;
+  }
+  if (Number(sessionRow.is_locked || 0) === 1) {
+    res.status(423).json({
+      error: `Biên bản đợt "${sessionRow.title}" đã được Chỉ huy khóa, không thể ghi nhận thêm điểm.`,
+    });
+    return;
+  }
+  const sessionStandardSetId = sessionRow.standard_set_id || getDefaultStandardSetId();
 
   const soldiersMap = new Map(getAllSoldiers().map((s) => [s.id, s]));
   const exercisesMap = new Map(getAllExercises().map((e) => [e.id, e]));
@@ -1401,7 +1639,7 @@ const RELEASE_DIR = path.resolve(process.cwd(), 'release');
 const ALLOWED_RELEASE_FILES: Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'}> = [
   {name: 'QuanLyTheLuc-TSQCB.exe', label: 'Ứng dụng Desktop Windows 64-bit (.exe)', category: 'exe'},
   {name: 'USER_MANUAL.pdf', label: 'Hướng dẫn Sử dụng chi tiết (PDF)', category: 'pdf'},
-  {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.0.0 (PDF)', category: 'pdf'},
+  {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.1.1 (PDF)', category: 'pdf'},
   {name: 'THUYET_MINH_UNG_DUNG.pdf', label: 'Bản thuyết minh Ứng dụng (PDF)', category: 'pdf'},
   {name: 'HUONG_DAN_NHANH.txt', label: 'Hướng dẫn khởi chạy nhanh (TXT)', category: 'doc'},
   {name: 'USER_MANUAL.md', label: 'Hướng dẫn Sử dụng (Markdown)', category: 'doc'},

@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Calendar, ClipboardEdit, Plus, Trash2, X} from 'lucide-react';
+import {Calendar, ClipboardEdit, Lock, Plus, Trash2, Unlock, X} from 'lucide-react';
 import {api} from '../lib/api.ts';
 import {
   computePeriodicMonthlyOrdinals,
@@ -13,7 +13,7 @@ interface ScheduleViewProps {
   data: BootstrapSnapshot;
   currentUser: AuthUser;
   onMutated: () => Promise<void>;
-  onOpenScoring: () => void;
+  onOpenScoring: (sessionId?: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -147,6 +147,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     }
   };
 
+  const handleToggleLock = async (ses: TestSession) => {
+    if (!isCommander) return;
+    const nextLocked = !ses.isLocked;
+    try {
+      await api.setSessionLock(ses.id, nextLocked);
+      await onMutated();
+      onToast(
+        nextLocked
+          ? `Đã khóa biên bản đợt "${ses.title}" — chống sửa nhầm từ mọi thiết bị LAN.`
+          : `Đã mở khóa biên bản đợt "${ses.title}".`
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái khóa biên bản');
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -225,7 +241,22 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                   return (
                     <tr key={ses.id} className="hover:bg-[#FBF7EC]">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#3A1B12]">{ses.title}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-[#3A1B12]">{ses.title}</span>
+                          {ses.isLocked && (
+                            <span
+                              title={
+                                ses.lockedBy
+                                  ? `Đã khóa biên bản bởi ${ses.lockedBy}`
+                                  : 'Biên bản đã được Chỉ huy khóa'
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7C1D1B]"
+                            >
+                              <Lock className="w-3 h-3" />
+                              Đã khóa
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-[#6B4E3D] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                           <span
                             className={
@@ -237,6 +268,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                           {ses.location && <span>· {ses.location}</span>}
                           {standardSetMap.get(ses.standardSetId) && (
                             <span>· {standardSetMap.get(ses.standardSetId)}</span>
+                          )}
+                          {ses.isLocked && ses.lockedBy && (
+                            <span>· Khóa bởi: {ses.lockedBy}</span>
                           )}
                         </div>
                       </td>
@@ -259,7 +293,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        {canEdit ? (
+                        {canEdit && !ses.isLocked ? (
                           <select
                             value={ses.status}
                             onChange={(e) => handleQuickStatus(ses, e.target.value as SessionStatus)}
@@ -270,18 +304,48 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                             <option value="completed">Đã hoàn thành</option>
                           </select>
                         ) : (
-                          <span className={STATUS_COLORS[ses.status]}>{STATUS_LABELS[ses.status]}</span>
+                          <span className={STATUS_COLORS[ses.status]}>
+                            {STATUS_LABELS[ses.status]}
+                          </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
                         <button
-                          onClick={onOpenScoring}
+                          onClick={() => onOpenScoring(ses.id)}
                           className="inline-flex items-center gap-1 text-xs font-medium text-[#7C1D1B] hover:underline cursor-pointer"
                         >
                           <ClipboardEdit className="w-3.5 h-3.5" />
                           Bảng điểm
                         </button>
-                        {canEdit && (
+                        {isCommander && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleLock(ses)}
+                            className={`inline-flex items-center gap-1 text-xs font-semibold cursor-pointer ${
+                              ses.isLocked
+                                ? 'text-[#1F6B3B] hover:underline'
+                                : 'text-[#9A6700] hover:underline'
+                            }`}
+                            title={
+                              ses.isLocked
+                                ? 'Mở khóa biên bản đợt kiểm tra'
+                                : 'Khóa biên bản chốt kết quả chính thức'
+                            }
+                          >
+                            {ses.isLocked ? (
+                              <>
+                                <Unlock className="w-3.5 h-3.5" />
+                                Mở khóa
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="w-3.5 h-3.5" />
+                                Khóa biên bản
+                              </>
+                            )}
+                          </button>
+                        )}
+                        {canEdit && !ses.isLocked && (
                           <button
                             onClick={() => openEdit(ses)}
                             className="text-xs text-[#6B4E3D] hover:text-[#3A1B12] cursor-pointer"
@@ -289,7 +353,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                             Sửa
                           </button>
                         )}
-                        {isCommander && (
+                        {isCommander && !ses.isLocked && (
                           <button
                             onClick={() => handleDelete(ses)}
                             className="p-1 text-[#6B4E3D] hover:text-[#B91C1C] align-middle cursor-pointer"

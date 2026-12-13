@@ -150,7 +150,10 @@ export function initDatabase(): void {
       standard_set_id TEXT NOT NULL DEFAULT 'stdset_hoc_vien',
       notes TEXT NOT NULL DEFAULT '',
       created_by TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      is_locked INTEGER NOT NULL DEFAULT 0,
+      locked_at TEXT NOT NULL DEFAULT '',
+      locked_by TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS results (
@@ -182,9 +185,24 @@ export function initDatabase(): void {
     );
   `);
 
+  ensureSessionLockColumns();
   ensureDefaultSettings();
   ensureDefaultExercisesAndStandards();
   ensureEnvCommanderIfConfigured();
+}
+
+function ensureSessionLockColumns(): void {
+  const cols = db.prepare('PRAGMA table_info(sessions)').all() as Array<{name: string}>;
+  const colNames = new Set(cols.map((c) => String(c.name)));
+  if (!colNames.has('is_locked')) {
+    db.exec('ALTER TABLE sessions ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!colNames.has('locked_at')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN locked_at TEXT NOT NULL DEFAULT '';");
+  }
+  if (!colNames.has('locked_by')) {
+    db.exec("ALTER TABLE sessions ADD COLUMN locked_by TEXT NOT NULL DEFAULT '';");
+  }
 }
 
 function ensureDefaultSettings(): void {
@@ -1417,6 +1435,9 @@ export function getAllSessions(): TestSession[] {
     notes: String(r.notes || ''),
     createdBy: String(r.created_by || ''),
     createdAt: String(r.created_at),
+    isLocked: Number(r.is_locked || 0) === 1,
+    lockedAt: String(r.locked_at || ''),
+    lockedBy: String(r.locked_by || ''),
   }));
 }
 
@@ -1700,7 +1721,7 @@ export function restoreFromBackup(payload: Record<string, unknown>): void {
     }
 
     const insertSes = db.prepare(
-      'INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO sessions (id, title, session_type, date, location, status, unit_scope, standard_set_id, notes, created_by, created_at, is_locked, locked_at, locked_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     for (const ses of sessions) {
       insertSes.run(
@@ -1714,7 +1735,10 @@ export function restoreFromBackup(payload: Record<string, unknown>): void {
         ses.standardSetId ? String(ses.standardSetId) : fallbackSetId,
         String(ses.notes || ''),
         String(ses.createdBy || ''),
-        String(ses.createdAt || now)
+        String(ses.createdAt || now),
+        ses.isLocked ? 1 : 0,
+        String(ses.lockedAt || ''),
+        String(ses.lockedBy || '')
       );
     }
 

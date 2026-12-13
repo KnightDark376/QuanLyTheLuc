@@ -1,4 +1,4 @@
-import type {AuthUser, BootstrapSnapshot, LanNetworkInfo} from '../shared/types.ts';
+import type {AuthUser, BootstrapSnapshot, BulkSoldierInput, LanNetworkInfo} from '../shared/types.ts';
 
 const AUTH_TOKEN_STORAGE_KEY = 'tsqcb_auth_token';
 
@@ -98,6 +98,13 @@ export const api = {
 
   createSoldier: (payload: Record<string, unknown>) =>
     request<{id: string}>('/api/soldiers', {method: 'POST', body: JSON.stringify(payload)}),
+  bulkCreateSoldiers: (soldiers: BulkSoldierInput[]) =>
+    request<{
+      ok: boolean;
+      insertedCount: number;
+      skippedCount: number;
+      skipped: Array<{rowIndex: number; code: string; reason: string}>;
+    }>('/api/soldiers/bulk', {method: 'POST', body: JSON.stringify({soldiers})}),
   updateSoldier: (id: string, payload: Record<string, unknown>) =>
     request<{ok: boolean}>(`/api/soldiers/${id}`, {method: 'PUT', body: JSON.stringify(payload)}),
   deleteSoldier: (id: string) => request<{ok: boolean}>(`/api/soldiers/${id}`, {method: 'DELETE'}),
@@ -106,6 +113,11 @@ export const api = {
     request<{id: string}>('/api/sessions', {method: 'POST', body: JSON.stringify(payload)}),
   updateSession: (id: string, payload: Record<string, unknown>) =>
     request<{ok: boolean}>(`/api/sessions/${id}`, {method: 'PUT', body: JSON.stringify(payload)}),
+  setSessionLock: (id: string, locked: boolean) =>
+    request<{ok: boolean; isLocked: boolean; lockedAt: string; lockedBy: string}>(`/api/sessions/${id}/lock`, {
+      method: 'POST',
+      body: JSON.stringify({locked}),
+    }),
   deleteSession: (id: string) => request<{ok: boolean}>(`/api/sessions/${id}`, {method: 'DELETE'}),
 
   saveResultsBatch: (
