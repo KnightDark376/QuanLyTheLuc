@@ -804,7 +804,14 @@ export default function App() {
               )}
 
               {activeTab === 'analytics' && (
-                <AnalyticsReportsView data={snapshot} onToast={showToast} />
+                <AnalyticsReportsView
+                  data={snapshot}
+                  onSelectSoldier={(s) => {
+                    setSelectedSoldier(s);
+                    setActiveTab('roster');
+                  }}
+                  onToast={showToast}
+                />
               )}
 
               {activeTab === 'settings' && (

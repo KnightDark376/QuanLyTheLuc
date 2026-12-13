@@ -282,6 +282,9 @@ async function main() {
     'Khóa biên bản',
     'Bản đồ nhiệt điểm yếu',
     'Quét bằng Camera iPhone',
+    'Bảng xếp hạng thi đua đơn vị',
+    'So sánh 2 đợt kiểm tra & Top tiến bộ',
+    'Tóm tắt báo cáo giao ban tự động',
   ];
   for (const marker of requiredUiMarkers) {
     if (!exeBuf.includes(Buffer.from(marker, 'utf8'))) {

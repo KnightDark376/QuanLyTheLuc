@@ -1,8 +1,8 @@
-# BẢN THUYẾT MINH KỸ THUẬT ỨNG DỤNG (APPLICATION SPECIFICATION) — PHIÊN BẢN v1.1.0
+# BẢN THUYẾT MINH KỸ THUẬT ỨNG DỤNG (APPLICATION SPECIFICATION) — PHIÊN BẢN v1.2.0
 
 - **Tên hệ thống:** Phần mềm Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
 - **Đơn vị thụ hưởng:** Trường Sĩ quan Công binh (229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`)
-- **Phiên bản phát hành:** `v1.1.0` (`QuanLyTheLuc-TSQCB.exe`)
+- **Phiên bản phát hành:** `v1.2.0` (`QuanLyTheLuc-TSQCB.exe`)
 - **Phạm vi tài liệu:** Trình bày xuyên suốt quy trình kỹ thuật phần mềm từ **Phân tích Yêu cầu (Requirements)** → **Thiết kế Hệ thống (Design)** → **Cài đặt Mã nguồn (Code)** → **Kiểm thử, Đóng gói & Phát hành (Release)**.
 
 ---
@@ -136,17 +136,21 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 │   │   └── scoring.ts                # Thuật toán chấm điểm, định dạng đo, phân tích tiến bộ & đề xuất huấn luyện
 │   ├── lib/
 │   │   ├── api.ts                    # Lớp gọi HTTP REST API kèm Bearer Token tự động
+│   │   ├── analyticsHelpers.ts       # Tính toán xếp hạng thi đua đơn vị, so sánh 2 đợt & sinh báo cáo giao ban
 │   │   ├── exportExcel.ts            # Xuất Excel chuẩn 3 tầng (định kỳ tháng), 2 tầng (theo đợt) & biên chế
 │   │   └── usePWAInstall.ts          # Hook kiểm tra trạng thái mạng & cài đặt Desktop App (PWA)
 │   └── components/
 │       ├── AuthGate.tsx              # Màn hình Thiết lập Chỉ huy lần đầu & Đăng nhập
-│       ├── DashboardView.tsx         # Phân hệ Tổng quan (KPI, 5 nhóm chuẩn, biểu đồ ngang & biểu đồ đường Đại đội)
-│       ├── RosterView.tsx            # Phân hệ Hồ sơ quân nhân (Danh sách + Toàn màn hình chi tiết 12 biểu đồ)
+│       ├── DashboardView.tsx         # Phân hệ Tổng quan (KPI, 5 nhóm chuẩn, tiến độ LAN, bản đồ nhiệt & cảnh báo)
+│       ├── RosterView.tsx            # Phân hệ Hồ sơ quân nhân (Danh sách + Toàn màn hình Radar & 12 biểu đồ)
 │       ├── SoldierCompareModal.tsx   # Cửa sổ so sánh đối chiếu trực tiếp 2 quân nhân
-│       ├── QuickScoreView.tsx        # Phân hệ Nhập điểm nhanh (Thẻ quân nhân iPhone & Bảng ma trận Desktop)
-│       ├── ScheduleView.tsx          # Phân hệ Lịch kiểm tra & gán bộ tiêu chuẩn
+│       ├── QuickScoreView.tsx        # Phân hệ Nhập điểm nhanh (Trạm 1 môn, Bấm giờ tốp chạy, Bộ đếm +1, Lưu đệm)
+│       ├── ScheduleView.tsx          # Phân hệ Lịch kiểm tra, gán bộ tiêu chuẩn & khóa biên bản
 │       ├── HealthView.tsx            # Phân hệ Sổ sức khỏe & đồng bộ miễn môn
-│       ├── AnalyticsReportsView.tsx  # Phân hệ Phân tích, Xếp hạng, Bảng báo cáo & Xuất Excel / In A4
+│       ├── AnalyticsReportsView.tsx  # Phân hệ Phân tích, Lọc sâu Trung đội/Xếp loại, Xuất Excel & In A4
+│       ├── UnitEmulationRankingCard.tsx # Bảng xếp hạng thi đua cấp Đại đội & Trung đội
+│       ├── SessionComparisonPanel.tsx   # So sánh 2 đợt kiểm tra bất kỳ & Top tiến bộ / tụt hạng
+│       ├── BriefingSummaryCard.tsx   # Tự động soạn Tóm tắt Báo cáo giao ban & Sao chép 1 chạm
 │       ├── OfflineQrCode.tsx         # Sinh mã QR dạng vector SVG 100% ngoại tuyến cho kết nối nhanh iPhone
 │       └── AdminLanView.tsx          # Phân hệ Cài đặt, Mã QR LAN, Bộ tiêu chuẩn, Đơn vị, Tài khoản & Sao lưu
 └── scripts/
@@ -194,9 +198,11 @@ Thay vì yêu cầu đơn vị cài đặt Node.js hay dùng công cụ đóng g
 - **Chống chạy trùng tiến trình (`checkExistingInstance`):** Nếu máy chủ đã đang chạy trên cổng 3000 mà người dùng nhấp đúp lần nữa, tệp `.exe` tự nhận biết và mở ngay cửa sổ ứng dụng đang chạy thay vì báo lỗi chiếm cổng.
 - **Tự động mở cửa sổ Desktop (`openDesktopWindow`):** Tự động dò tìm Microsoft Edge hoặc Google Chrome có sẵn trên Windows để khởi mở ở chế độ ứng dụng độc lập (`--app=http://127.0.0.1:3000 --window-size=1360,860`) kết hợp cơ chế tự xóa bộ nhớ đệm cũ khi nâng cấp, mang lại trải nghiệm như phần mềm Windows thuần túy và luôn hiển thị đúng giao diện phiên bản mới nhất.
 
-### 4.4. Quy chuẩn phát hành phiên bản v1.1.0 & Cải tiến kiến trúc
-- **Đóng gói bàn giao:** Toàn bộ sản phẩm phát hành nằm gọn trong thư mục `release/`, bao gồm tệp thực thi `QuanLyTheLuc-TSQCB.exe` phiên bản `v1.1.0` (kèm tệp `release-meta.json` chứa mã `Build ID` và mã kiểm chứng `SHA-256`), đầy đủ 3 bộ tài liệu song song định dạng `.md` và `.pdf` (`RELEASE_NOTES`, `USER_MANUAL`, `THUYET_MINH_UNG_DUNG`) và tệp `HUONG_DAN_NHANH.txt`.
-- **Nâng cấp trọng tâm trong v1.1.0:**
-  - Bổ sung cột `is_locked`, `locked_at`, `locked_by` vào bảng `sessions` với cơ chế tự động di trú an toàn (`PRAGMA table_info`) không làm mất dữ liệu từ `v1.0.0`.
-  - Bổ sung bộ công cụ trực quan hóa Chỉ huy (`CommanderLiveProgress`, `CommanderHeatmap`, `CommanderAlertCenter`, `SoldierRadarCard`) và bộ tác nghiệp thao trường (`Trạm 1 môn`, `FieldStopwatchPanel` theo đồng hồ thời gian thực chống trôi giờ khi khóa màn hình iPhone, bộ đếm `+1/-1`, hàng đợi ngoại tuyến `offlineQueue.ts`, nhập hàng loạt `importRosterExcel.ts` dùng `read-excel-file`, và giao diện `Nắng gắt` chuẩn tương phản cao WCAG AAA).
-  - Cải thiện quy trình tự nâng cấp `.exe` trên Windows với hồ sơ trình duyệt Edge/Chrome độc lập theo thư mục dữ liệu và cơ chế tự chọn cổng dự phòng khi máy chủ cũ đang chạy.
+### 4.4. Quy chuẩn phát hành phiên bản v1.2.0 & Lộ trình cải tiến kiến trúc
+- **Đóng gói bàn giao:** Toàn bộ sản phẩm phát hành nằm gọn trong thư mục `release/`, bao gồm tệp thực thi `QuanLyTheLuc-TSQCB.exe` phiên bản `v1.2.0` (kèm tệp `release-meta.json` chứa mã `Build ID` và mã kiểm chứng `SHA-256`), đầy đủ 3 bộ tài liệu song song định dạng `.md` và `.pdf` (`RELEASE_NOTES`, `USER_MANUAL`, `THUYET_MINH_UNG_DUNG`) và tệp `HUONG_DAN_NHANH.txt`.
+- **Nâng cấp trọng tâm trong v1.2.0 (Phân tích & Báo cáo chuyên sâu):**
+  - Bổ sung thư viện nghiệp vụ thuần offline `src/lib/analyticsHelpers.ts` cùng 3 khối giao diện mô-đun (`UnitEmulationRankingCard`, `SessionComparisonPanel`, `BriefingSummaryCard`) tính toán tức thời trên snapshot hiện có mà không phát sinh thêm tải truy vấn máy chủ.
+  - Hỗ trợ lọc sâu tới cấp **Trung đội** đồng bộ sang Excel, tìm kiếm/lọc xếp loại/sắp xếp bảng báo cáo, liên kết bấm thẳng tên quân nhân sang Hồ sơ & Biểu đồ Radar, và sao chép văn bản giao ban tương thích môi trường HTTP LAN.
+- **Nâng cấp đã tích hợp từ v1.1.0 & v1.1.1:**
+  - Chuẩn hóa hệ biến màu `--chart-*` thích ứng 3 chế độ **Sáng / Tối / Nắng gắt** đạt tương phản WCAG AA/AAA cho toàn bộ biểu đồ Recharts và các hộp thông báo trên nền tối (`v1.1.1`).
+  - Bổ sung cột `is_locked`, `locked_at`, `locked_by` vào bảng `sessions` với cơ chế tự động di trú an toàn (`PRAGMA table_info`); bộ công cụ trực quan hóa Chỉ huy (`CommanderLiveProgress`, `CommanderHeatmap`, `CommanderAlertCenter`, `SoldierRadarCard`) và bộ tác nghiệp thao trường (`Trạm 1 môn`, `FieldStopwatchPanel`, bộ đếm `+1/-1`, hàng đợi ngoại tuyến `offlineQueue.ts`, nhập hàng loạt `importRosterExcel.ts`).

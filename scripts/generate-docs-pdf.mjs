@@ -1438,10 +1438,10 @@ async function main() {
   await renderMarkdownToPdf({
     mdPath: path.join(RELEASE_DIR, 'RELEASE_NOTES.md'),
     pdfPath: path.join(RELEASE_DIR, 'RELEASE_NOTES.pdf'),
-    fallbackTitle: 'GHI CHÚ PHÁT HÀNH (RELEASE NOTES) — PHIÊN BẢN v1.1.1',
-    shortTitle: 'Ghi chú Phát hành (Release Notes) v1.1.1',
+    fallbackTitle: 'GHI CHÚ PHÁT HÀNH (RELEASE NOTES) — PHIÊN BẢN v1.2.0',
+    shortTitle: 'Ghi chú Phát hành (Release Notes) v1.2.0',
     subtitle: 'Phần mềm Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh',
-    classification: 'GHI CHÚ PHÁT HÀNH CHÍNH THỨC — PHIÊN BẢN v1.1.1',
+    classification: 'GHI CHÚ PHÁT HÀNH CHÍNH THỨC — PHIÊN BẢN v1.2.0',
     useCoverAndToc: false,
   });
 
@@ -1449,10 +1449,10 @@ async function main() {
     mdPath: path.join(RELEASE_DIR, 'USER_MANUAL.md'),
     pdfPath: path.join(RELEASE_DIR, 'USER_MANUAL.pdf'),
     fallbackTitle: 'TÀI LIỆU HƯỚNG DẪN SỬ DỤNG PHẦN MỀM',
-    shortTitle: 'Hướng dẫn Sử dụng Phần mềm (User Manual) v1.1.0',
+    shortTitle: 'Hướng dẫn Sử dụng Phần mềm (User Manual) v1.2.0',
     subtitle:
-      'Hướng dẫn chi tiết 7 phân hệ chức năng, tác nghiệp thao trường v1.1.0 và bảng tra cứu đầy đủ ký hiệu, quy ước chấm điểm thể lực chuẩn QĐNDVN',
-    classification: 'TÀI LIỆU HƯỚNG DẪN SỬ DỤNG — PHIÊN BẢN v1.1.0',
+      'Hướng dẫn chi tiết 7 phân hệ chức năng, Phân tích & Báo cáo nâng cao v1.2.0 và bảng tra cứu đầy đủ ký hiệu, quy ước chấm điểm thể lực chuẩn QĐNDVN',
+    classification: 'TÀI LIỆU HƯỚNG DẪN SỬ DỤNG — PHIÊN BẢN v1.2.0',
     useCoverAndToc: true,
     tocPagesReserved: 1,
   });
@@ -1461,10 +1461,10 @@ async function main() {
     mdPath: path.join(RELEASE_DIR, 'THUYET_MINH_UNG_DUNG.md'),
     pdfPath: path.join(RELEASE_DIR, 'THUYET_MINH_UNG_DUNG.pdf'),
     fallbackTitle: 'BẢN THUYẾT MINH KỸ THUẬT ỨNG DỤNG',
-    shortTitle: 'Bản Thuyết minh Kỹ thuật Ứng dụng v1.1.0',
+    shortTitle: 'Bản Thuyết minh Kỹ thuật Ứng dụng v1.2.0',
     subtitle:
       'Hồ sơ kỹ thuật phần mềm xuyên suốt từ Phân tích Yêu cầu → Thiết kế Hệ thống → Cài đặt Mã nguồn → Kiểm thử & Phát hành',
-    classification: 'BẢN THUYẾT MINH KỸ THUẬT — PHIÊN BẢN v1.1.0',
+    classification: 'BẢN THUYẾT MINH KỸ THUẬT — PHIÊN BẢN v1.2.0',
     useCoverAndToc: true,
     tocPagesReserved: 1,
   });

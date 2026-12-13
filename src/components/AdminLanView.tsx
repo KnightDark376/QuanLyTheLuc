@@ -696,7 +696,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
               <div>
                 <p className="text-[#6B4E3D]">Phiên bản đang chạy</p>
                 <p className="font-mono text-[#3A1B12] mt-0.5 truncate">
-                  {appBuildId || 'v1.1.1'}
+                  {appBuildId || 'v1.2.0'}
                 </p>
               </div>
             </div>
@@ -802,7 +802,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-xs font-mono text-[#6B4E3D]">
-                    {releaseBuildId ? `Build ${releaseBuildId}` : 'release/ · v1.1.1'}
+                    {releaseBuildId ? `Build ${releaseBuildId}` : 'release/ · v1.2.0'}
                   </span>
                   <button
                     type="button"

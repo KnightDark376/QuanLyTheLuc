@@ -1639,7 +1639,7 @@ const RELEASE_DIR = path.resolve(process.cwd(), 'release');
 const ALLOWED_RELEASE_FILES: Array<{name: string; label: string; category: 'exe' | 'pdf' | 'doc'}> = [
   {name: 'QuanLyTheLuc-TSQCB.exe', label: 'Ứng dụng Desktop Windows 64-bit (.exe)', category: 'exe'},
   {name: 'USER_MANUAL.pdf', label: 'Hướng dẫn Sử dụng chi tiết (PDF)', category: 'pdf'},
-  {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.1.1 (PDF)', category: 'pdf'},
+  {name: 'RELEASE_NOTES.pdf', label: 'Ghi chú Phát hành v1.2.0 (PDF)', category: 'pdf'},
   {name: 'THUYET_MINH_UNG_DUNG.pdf', label: 'Bản thuyết minh Ứng dụng (PDF)', category: 'pdf'},
   {name: 'HUONG_DAN_NHANH.txt', label: 'Hướng dẫn khởi chạy nhanh (TXT)', category: 'doc'},
   {name: 'USER_MANUAL.md', label: 'Hướng dẫn Sử dụng (Markdown)', category: 'doc'},

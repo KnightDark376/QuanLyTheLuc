@@ -11,7 +11,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {Award, CalendarDays, Download, Printer, Trophy} from 'lucide-react';
+import {Award, CalendarDays, Download, Printer, Search, Trophy, X} from 'lucide-react';
+import {
+  computeUnitEmulationRanking,
+  generateMilitaryBriefingText,
+} from '../lib/analyticsHelpers.ts';
 import {exportMonthlyPeriodicReportToExcel, exportSessionToExcel} from '../lib/exportExcel.ts';
 import {
   GRADE_LABELS,
@@ -23,10 +27,14 @@ import {
   formatStandardThreshold,
   getPeriodicMonthGroups,
 } from '../shared/scoring.ts';
-import type {BootstrapSnapshot, Exercise, GradeLevel} from '../shared/types.ts';
+import type {BootstrapSnapshot, Exercise, GradeLevel, Soldier, Unit} from '../shared/types.ts';
+import {BriefingSummaryCard} from './BriefingSummaryCard.tsx';
+import {SessionComparisonPanel} from './SessionComparisonPanel.tsx';
+import {UnitEmulationRankingCard} from './UnitEmulationRankingCard.tsx';
 
 interface AnalyticsReportsViewProps {
   data: BootstrapSnapshot;
+  onSelectSoldier: (soldier: Soldier) => void;
   onToast: (msg: string) => void;
 }
 
@@ -65,8 +73,16 @@ function groupExercisesByCategory(exercises: Exercise[]): Array<{category: strin
   return groups;
 }
 
-export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data, onToast}) => {
+type TableGradeFilter = 'all' | 'gioi' | 'kha' | 'dat' | 'khong_dat' | 'other';
+type TableSortKey = 'default' | 'score_desc' | 'score_asc' | 'name_asc';
+
+export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({
+  data,
+  onSelectSoldier,
+  onToast,
+}) => {
   const companies = useMemo(() => data.units.filter((u) => u.type === 'company'), [data.units]);
+  const allPlatoons = useMemo(() => data.units.filter((u) => u.type === 'platoon'), [data.units]);
   const unitMap = useMemo(() => new Map(data.units.map((u) => [u.id, u.name])), [data.units]);
   const standardSetMap = useMemo(
     () => new Map((data.standardSets || []).map((s) => [s.id, s.name])),
@@ -93,8 +109,25 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
     () => periodicMonthGroups[0]?.monthKey || ''
   );
   const [companyFilter, setCompanyFilter] = useState<string>('all');
+  const [platoonFilter, setPlatoonFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [tableSearch, setTableSearch] = useState<string>('');
+  const [tableGradeFilter, setTableGradeFilter] = useState<TableGradeFilter>('all');
+  const [tableSort, setTableSort] = useState<TableSortKey>('default');
+  const [includeBriefingInPrint, setIncludeBriefingInPrint] = useState<boolean>(false);
   const [exporting, setExporting] = useState(false);
+
+  const availablePlatoons = useMemo(() => {
+    const filtered =
+      companyFilter === 'all'
+        ? allPlatoons
+        : allPlatoons.filter((p) => p.parentId === companyFilter);
+    return [...filtered].sort((a, b) => {
+      const pa = a.parentId ? unitMap.get(a.parentId) || '' : '';
+      const pb = b.parentId ? unitMap.get(b.parentId) || '' : '';
+      return pa.localeCompare(pb, 'vi') || a.name.localeCompare(b.name, 'vi');
+    });
+  }, [allPlatoons, companyFilter, unitMap]);
 
   const selectedSession = useMemo(
     () => data.sessions.find((s) => s.id === sessionId) || data.sessions[0],
@@ -108,16 +141,63 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
     );
   }, [periodicMonthGroups, selectedMonthKey]);
 
+  const activeReferenceSessionId = useMemo(() => {
+    if (reportMode === 'monthly_periodic') {
+      return selectedMonthGroup?.rounds[selectedMonthGroup.rounds.length - 1]?.session.id || null;
+    }
+    return selectedSession?.id || null;
+  }, [reportMode, selectedMonthGroup, selectedSession]);
+
   const reportSoldiers = useMemo(
     () =>
-      data.soldiers.filter((s) => companyFilter === 'all' || s.companyId === companyFilter),
-    [data.soldiers, companyFilter]
+      data.soldiers.filter((s) => {
+        if (companyFilter !== 'all' && s.companyId !== companyFilter) return false;
+        if (platoonFilter !== 'all' && s.platoonId !== platoonFilter) return false;
+        return true;
+      }),
+    [data.soldiers, companyFilter, platoonFilter]
   );
 
   const reportSoldierIds = useMemo(
     () => new Set(reportSoldiers.map((s) => s.id)),
     [reportSoldiers]
   );
+
+  const activeScopeLabel = useMemo(() => {
+    if (platoonFilter !== 'all') {
+      const pName = unitMap.get(platoonFilter) || 'Trung đội';
+      const pObj = allPlatoons.find((p) => p.id === platoonFilter);
+      const cName = pObj?.parentId ? unitMap.get(pObj.parentId) : null;
+      return cName ? `${cName} — ${pName}` : pName;
+    }
+    if (companyFilter !== 'all') {
+      return unitMap.get(companyFilter) || 'Đại đội';
+    }
+    return 'Toàn đơn vị';
+  }, [allPlatoons, companyFilter, platoonFilter, unitMap]);
+
+  const handleSelectUnitFromRanking = (unit: Unit) => {
+    if (unit.type === 'company') {
+      if (companyFilter === unit.id && platoonFilter === 'all') {
+        setCompanyFilter('all');
+        onToast('Đã bỏ lọc — hiển thị lại Toàn đơn vị');
+      } else {
+        setCompanyFilter(unit.id);
+        setPlatoonFilter('all');
+        onToast(`Đã lọc báo cáo theo ${unit.name}`);
+      }
+    } else {
+      if (platoonFilter === unit.id) {
+        setPlatoonFilter('all');
+        onToast('Đã bỏ lọc Trung đội');
+      } else {
+        if (unit.parentId) setCompanyFilter(unit.parentId);
+        setPlatoonFilter(unit.id);
+        const parentName = unit.parentId ? unitMap.get(unit.parentId) : '';
+        onToast(`Đã lọc báo cáo theo ${parentName ? `${parentName} / ` : ''}${unit.name}`);
+      }
+    }
+  };
 
   // Ordered categories across all exercises
   const exerciseCategories = useMemo(() => {
@@ -400,6 +480,142 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
       }));
   }, [monthlyRows, reportMode, sessionRows]);
 
+  // Unit ranking & Auto-generated Military Briefing Summary
+  const briefingUnitRanking = useMemo(
+    () =>
+      computeUnitEmulationRanking({
+        units: data.units,
+        soldiers: data.soldiers,
+        exercises: data.exercises,
+        results: data.results,
+        targetSessionId: activeReferenceSessionId,
+        level: companyFilter === 'all' ? 'company' : 'platoon',
+        companyFilterId: companyFilter,
+      }),
+    [activeReferenceSessionId, companyFilter, data.exercises, data.results, data.soldiers, data.units]
+  );
+
+  const briefingSummaryText = useMemo(() => {
+    const failedSoldiers =
+      reportMode === 'monthly_periodic'
+        ? monthlyRows
+            .filter((r) => r.latestGraded === 'khong_dat')
+            .map((r) => ({
+              fullName: r.soldier.fullName,
+              rank: r.soldier.rank,
+              unitName:
+                (unitMap.get(r.soldier.companyId) || '') +
+                (r.soldier.platoonId ? ` / ${unitMap.get(r.soldier.platoonId)}` : ''),
+            }))
+        : sessionRows
+            .filter((r) => r.overall.grade === 'khong_dat')
+            .map((r) => ({
+              fullName: r.soldier.fullName,
+              rank: r.soldier.rank,
+              unitName:
+                (unitMap.get(r.soldier.companyId) || '') +
+                (r.soldier.platoonId ? ` / ${unitMap.get(r.soldier.platoonId)}` : ''),
+            }));
+
+    const periodTitle =
+      reportMode === 'monthly_periodic' && selectedMonthGroup
+        ? `Kiểm tra định kỳ ${selectedMonthGroup.monthLabel} (${selectedMonthGroup.rounds.length} lần)`
+        : selectedSession?.title || 'Chưa chọn đợt';
+
+    const dateLabel =
+      reportMode === 'monthly_periodic' && selectedMonthGroup
+        ? selectedMonthGroup.rounds.map((r) => r.dateVi).join(', ')
+        : selectedSession
+          ? formatDateVi(selectedSession.date)
+          : '—';
+
+    return generateMilitaryBriefingText({
+      settings: data.settings,
+      periodTitle,
+      dateLabel,
+      standardSetName:
+        reportMode === 'monthly_periodic' && selectedMonthGroup
+          ? standardSetMap.get(
+              selectedMonthGroup.rounds[selectedMonthGroup.rounds.length - 1]?.session
+                .standardSetId || ''
+            ) || 'Tiêu chuẩn mặc định'
+          : selectedSessionStandardName,
+      scopeLabel: activeScopeLabel,
+      kpi: kpiSummary,
+      unitRanking: briefingUnitRanking,
+      exerciseItems: exerciseBreakdown.items,
+      failedSoldiers,
+    });
+  }, [
+    activeScopeLabel,
+    briefingUnitRanking,
+    data.settings,
+    exerciseBreakdown.items,
+    kpiSummary,
+    monthlyRows,
+    reportMode,
+    selectedMonthGroup,
+    selectedSession,
+    selectedSessionStandardName,
+    sessionRows,
+    standardSetMap,
+    unitMap,
+  ]);
+
+  // Filtered & sorted rows for the Detailed Report Table
+  const matchesGradeFilter = (grade: GradeLevel, filter: TableGradeFilter): boolean => {
+    if (filter === 'all') return true;
+    if (filter === 'other') return grade === 'mien' || grade === 'chua_nhap';
+    return grade === filter;
+  };
+
+  const normalizedSearch = tableSearch.trim().toLowerCase();
+
+  const filteredSessionRows = useMemo(() => {
+    const list = sessionRows.filter((row) => {
+      if (!matchesGradeFilter(row.overall.grade, tableGradeFilter)) return false;
+      if (normalizedSearch) {
+        const hay = `${row.soldier.fullName} ${row.soldier.code} ${row.soldier.rank} ${row.soldier.position}`.toLowerCase();
+        if (!hay.includes(normalizedSearch)) return false;
+      }
+      return true;
+    });
+    if (tableSort === 'score_desc') {
+      return [...list].sort((a, b) => b.overall.avgScore - a.overall.avgScore || b.gioiCount - a.gioiCount);
+    }
+    if (tableSort === 'score_asc') {
+      return [...list].sort((a, b) => a.overall.avgScore - b.overall.avgScore);
+    }
+    if (tableSort === 'name_asc') {
+      return [...list].sort((a, b) => a.soldier.fullName.localeCompare(b.soldier.fullName, 'vi'));
+    }
+    return list;
+  }, [normalizedSearch, sessionRows, tableGradeFilter, tableSort]);
+
+  const filteredMonthlyRows = useMemo(() => {
+    const list = monthlyRows.filter((row) => {
+      if (!matchesGradeFilter(row.latestGraded, tableGradeFilter)) return false;
+      if (normalizedSearch) {
+        const hay = `${row.soldier.fullName} ${row.soldier.code} ${row.soldier.rank} ${row.soldier.position}`.toLowerCase();
+        if (!hay.includes(normalizedSearch)) return false;
+      }
+      return true;
+    });
+    if (tableSort === 'score_desc') {
+      return [...list].sort((a, b) => b.latestAvg - a.latestAvg || b.latestGioiCount - a.latestGioiCount);
+    }
+    if (tableSort === 'score_asc') {
+      return [...list].sort((a, b) => a.latestAvg - b.latestAvg);
+    }
+    if (tableSort === 'name_asc') {
+      return [...list].sort((a, b) => a.soldier.fullName.localeCompare(b.soldier.fullName, 'vi'));
+    }
+    return list;
+  }, [monthlyRows, normalizedSearch, tableGradeFilter, tableSort]);
+
+  const hasActiveTableFilters =
+    tableSearch.trim().length > 0 || tableGradeFilter !== 'all' || tableSort !== 'default';
+
   const handleExportExcel = async () => {
     setExporting(true);
     try {
@@ -514,7 +730,10 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
 
           <select
             value={companyFilter}
-            onChange={(e) => setCompanyFilter(e.target.value)}
+            onChange={(e) => {
+              setCompanyFilter(e.target.value);
+              setPlatoonFilter('all');
+            }}
             className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
           >
             <option value="all">Toàn đơn vị</option>
@@ -524,6 +743,25 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
               </option>
             ))}
           </select>
+
+          {availablePlatoons.length > 0 && (
+            <select
+              value={platoonFilter}
+              onChange={(e) => setPlatoonFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+            >
+              <option value="all">Tất cả Trung đội</option>
+              {availablePlatoons.map((p) => {
+                const parentName =
+                  companyFilter === 'all' && p.parentId ? unitMap.get(p.parentId) : null;
+                return (
+                  <option key={p.id} value={p.id}>
+                    {parentName ? `${parentName} / ${p.name}` : p.name}
+                  </option>
+                );
+              })}
+            </select>
+          )}
 
           <button
             onClick={handleExportExcel}
@@ -658,6 +896,34 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
         </div>
       </div>
 
+      {/* Auto-Generated Military Briefing Summary */}
+      {canExportOrPrint && (
+        <BriefingSummaryCard
+          summaryText={briefingSummaryText}
+          includeInPrint={includeBriefingInPrint}
+          onToggleIncludeInPrint={setIncludeBriefingInPrint}
+          onToast={onToast}
+        />
+      )}
+
+      {/* Company & Platoon Emulation Ranking */}
+      <UnitEmulationRankingCard
+        data={data}
+        targetSessionId={activeReferenceSessionId}
+        companyFilterId={companyFilter}
+        platoonFilterId={platoonFilter}
+        onSelectUnitFilter={handleSelectUnitFromRanking}
+      />
+
+      {/* 2-Session Comparison & Top Improved / Declined */}
+      <SessionComparisonPanel
+        data={data}
+        reportSoldiers={reportSoldiers}
+        activeSessionId={activeReferenceSessionId}
+        scopeLabel={activeScopeLabel}
+        onSelectSoldier={onSelectSoldier}
+      />
+
       {/* Row 1: Trend Chart + Top Performers Leaderboard */}
       <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg p-6">
@@ -739,16 +1005,18 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
           ) : (
             <div className="divide-y divide-[#EDE4CE]">
               {leaderboard.map((row, idx) => (
-                <div
+                <button
                   key={row.soldier.id}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                  type="button"
+                  onClick={() => onSelectSoldier(row.soldier)}
+                  className="w-full text-left py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 hover:bg-[#FBF7EC] rounded px-1 -mx-1 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="font-mono tabular-nums text-xs font-semibold text-[#6B4E3D] w-5 text-right">
                       {idx + 1}.
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#3A1B12] truncate">
+                      <p className="text-sm font-medium text-[#3A1B12] truncate hover:underline">
                         {row.soldier.rank} {row.soldier.fullName}
                       </p>
                       <p className="text-xs text-[#6B4E3D] truncate">
@@ -766,7 +1034,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   <span className={`text-xs whitespace-nowrap ${GRADE_STYLE[row.grade]}`}>
                     {GRADE_LABELS[row.grade]}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -937,6 +1205,11 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
               )
             )}
           </div>
+          {includeBriefingInPrint && (
+            <div className="mt-3 p-3 border border-black/40 text-left text-[10pt] leading-relaxed whitespace-pre-wrap">
+              {briefingSummaryText}
+            </div>
+          )}
         </div>
       )}
 
@@ -953,16 +1226,100 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
               <p className="text-xs text-[#6B4E3D]">
                 {reportMode === 'monthly_periodic'
                   ? selectedMonthGroup
-                    ? `Bao gồm đầy đủ ${selectedMonthGroup.rounds.length} lần kiểm tra trong ${selectedMonthGroup.monthLabel}`
+                    ? `Bao gồm đầy đủ ${selectedMonthGroup.rounds.length} lần kiểm tra trong ${selectedMonthGroup.monthLabel} · Phạm vi: ${activeScopeLabel}`
                     : 'Chưa có đợt kiểm tra định kỳ nào'
                   : selectedSession
-                    ? `${selectedSession.title} · ${formatDateVi(selectedSession.date)} · ${selectedSessionStandardName}`
+                    ? `${selectedSession.title} · ${formatDateVi(selectedSession.date)} · ${activeScopeLabel} · Bấm tên quân nhân để mở hồ sơ & Radar`
                     : 'Chưa chọn đợt'}
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums text-[#6B4E3D]">
-              {reportSoldiers.length} quân nhân · {visibleExercises.length}/{data.exercises.length} nội dung
+              Hiển thị{' '}
+              <strong className="text-[#3A1B12]">
+                {reportMode === 'monthly_periodic'
+                  ? filteredMonthlyRows.length
+                  : filteredSessionRows.length}
+              </strong>
+              /{reportSoldiers.length} quân nhân · {visibleExercises.length}/{data.exercises.length} nội dung
             </span>
+          </div>
+
+          {/* Search, Grade Filter & Sort Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#856A56] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  placeholder="Tìm họ tên, mã QN, cấp bậc..."
+                  className="pl-8 pr-7 py-1.5 text-xs bg-[#FFFDF8] border border-[#DDD0B1] rounded w-56 sm:w-64 focus:outline-none focus:border-[#7C1D1B]"
+                />
+                {tableSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setTableSearch('')}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#856A56] hover:text-[#3A1B12] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={tableSort}
+                onChange={(e) => setTableSort(e.target.value as TableSortKey)}
+                className="px-2.5 py-1.5 text-xs bg-[#FFFDF8] border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+              >
+                <option value="default">Sắp xếp: Theo đơn vị</option>
+                <option value="score_desc">ĐTB: Cao → Thấp</option>
+                <option value="score_asc">ĐTB: Thấp → Cao</option>
+                <option value="name_asc">Họ tên: A → Z</option>
+              </select>
+
+              {hasActiveTableFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTableSearch('');
+                    setTableGradeFilter('all');
+                    setTableSort('default');
+                  }}
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#7C1D1B] hover:underline cursor-pointer"
+                >
+                  Đặt lại bộ lọc
+                </button>
+              )}
+            </div>
+
+            {/* Grade Quick Filter */}
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  {id: 'all', label: `Tất cả (${reportSoldiers.length})`},
+                  {id: 'gioi', label: `Giỏi (${kpiSummary.gioi})`},
+                  {id: 'kha', label: `Khá (${kpiSummary.kha})`},
+                  {id: 'dat', label: `Đạt (${kpiSummary.dat})`},
+                  {id: 'khong_dat', label: `Không đạt (${kpiSummary.khongDat})`},
+                  {id: 'other', label: `Miễn/Chưa (${kpiSummary.mien + kpiSummary.chuaNhap})`},
+                ] as Array<{id: TableGradeFilter; label: string}>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTableGradeFilter(opt.id)}
+                  className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap cursor-pointer ${
+                    tableGradeFilter === opt.id
+                      ? 'bg-[#7C1D1B] text-white border-[#7C1D1B]'
+                      : 'bg-[#FFFDF8] text-[#4A2F24] border-[#DDD0B1] hover:bg-[#F4ECD8]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Tiêu chuẩn Category Quick Filter */}
@@ -1068,14 +1425,31 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EDE4CE] text-xs">
-                  {monthlyRows.map(({soldier, perRound, latestGraded}, idx) => (
-                    <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
-                      <td className="py-2 px-3 text-center font-mono tabular-nums text-[#6B4E3D] border-r border-[#F0E6CE]">
-                        {idx + 1}
+                  {filteredMonthlyRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6 + visibleExercises.length * selectedMonthGroup.rounds.length}
+                        className="py-8 px-4 text-center text-xs text-[#6B4E3D]"
+                      >
+                        Không có quân nhân nào khớp với bộ lọc hiện tại.
                       </td>
-                      <td className="py-2 px-3 font-medium text-[#3A1B12] whitespace-nowrap border-r border-[#F0E6CE]">
-                        {soldier.fullName}
-                      </td>
+                    </tr>
+                  ) : (
+                    filteredMonthlyRows.map(({soldier, perRound, latestGraded}, idx) => (
+                      <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
+                        <td className="py-2 px-3 text-center font-mono tabular-nums text-[#6B4E3D] border-r border-[#F0E6CE]">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 px-3 font-medium text-[#3A1B12] whitespace-nowrap border-r border-[#F0E6CE]">
+                          <button
+                            type="button"
+                            onClick={() => onSelectSoldier(soldier)}
+                            className="text-left font-medium text-[#3A1B12] hover:text-[#7C1D1B] hover:underline cursor-pointer"
+                            title="Bấm để xem hồ sơ chi tiết & Biểu đồ Radar"
+                          >
+                            {soldier.fullName}
+                          </button>
+                        </td>
                       <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#F0E6CE]">
                         {soldier.rank}
                       </td>
@@ -1109,11 +1483,12 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                           })
                         )
                       )}
-                      <td className={`py-2 px-3 text-center whitespace-nowrap ${GRADE_STYLE[latestGraded]}`}>
-                        {GRADE_LABELS[latestGraded]}
-                      </td>
-                    </tr>
-                  ))}
+                        <td className={`py-2 px-3 text-center whitespace-nowrap ${GRADE_STYLE[latestGraded]}`}>
+                          {GRADE_LABELS[latestGraded]}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             ) : (
@@ -1171,42 +1546,60 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({data,
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDE4CE] text-xs">
-                {sessionRows.map(({soldier, byEx, overall}, idx) => (
-                  <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
-                    <td className="py-2 px-3 text-center font-mono tabular-nums text-[#6B4E3D] border-r border-[#F0E6CE]">
-                      {idx + 1}
-                    </td>
-                    <td className="py-2 px-3 font-medium text-[#3A1B12] whitespace-nowrap border-r border-[#F0E6CE]">
-                      {soldier.fullName}
-                    </td>
-                    <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#F0E6CE]">
-                      {soldier.rank}
-                    </td>
-                    <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#F0E6CE]">
-                      {soldier.position || '—'}
-                    </td>
-                    <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#DDD0B1]">
-                      {unitMap.get(soldier.companyId)}
-                      {soldier.platoonId ? ` / ${unitMap.get(soldier.platoonId)}` : ''}
-                    </td>
-                    {visibleCategoryGroups.flatMap((grp) => grp.items).map((ex) => {
-                      const r = byEx.get(ex.id);
-                      const cellGrade = r ? r.grade : 'chua_nhap';
-                      return (
-                        <td
-                          key={ex.id}
-                          className={`py-2 px-2.5 text-center font-mono tabular-nums border-r border-[#F0E6CE] whitespace-nowrap ${CELL_GRADE_TEXT[cellGrade]}`}
-                          title={r ? `${ex.name}: ${r.displayValue || '—'} (${GRADE_LABELS[r.grade]})` : undefined}
-                        >
-                          {r ? (r.isExempt ? 'Miễn' : r.displayValue || '—') : '—'}
-                        </td>
-                      );
-                    })}
-                    <td className={`py-2 px-3 text-center whitespace-nowrap ${GRADE_STYLE[overall.grade]}`}>
-                      {GRADE_LABELS[overall.grade]}
+                {filteredSessionRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6 + visibleExercises.length}
+                      className="py-8 px-4 text-center text-xs text-[#6B4E3D]"
+                    >
+                      Không có quân nhân nào khớp với bộ lọc hiện tại.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredSessionRows.map(({soldier, byEx, overall}, idx) => (
+                    <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
+                      <td className="py-2 px-3 text-center font-mono tabular-nums text-[#6B4E3D] border-r border-[#F0E6CE]">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2 px-3 font-medium text-[#3A1B12] whitespace-nowrap border-r border-[#F0E6CE]">
+                        <button
+                          type="button"
+                          onClick={() => onSelectSoldier(soldier)}
+                          className="text-left font-medium text-[#3A1B12] hover:text-[#7C1D1B] hover:underline cursor-pointer"
+                          title="Bấm để xem hồ sơ chi tiết & Biểu đồ Radar"
+                        >
+                          {soldier.fullName}
+                        </button>
+                      </td>
+                      <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#F0E6CE]">
+                        {soldier.rank}
+                      </td>
+                      <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#F0E6CE]">
+                        {soldier.position || '—'}
+                      </td>
+                      <td className="py-2 px-3 text-[#6B4E3D] whitespace-nowrap border-r border-[#DDD0B1]">
+                        {unitMap.get(soldier.companyId)}
+                        {soldier.platoonId ? ` / ${unitMap.get(soldier.platoonId)}` : ''}
+                      </td>
+                      {visibleCategoryGroups.flatMap((grp) => grp.items).map((ex) => {
+                        const r = byEx.get(ex.id);
+                        const cellGrade = r ? r.grade : 'chua_nhap';
+                        return (
+                          <td
+                            key={ex.id}
+                            className={`py-2 px-2.5 text-center font-mono tabular-nums border-r border-[#F0E6CE] whitespace-nowrap ${CELL_GRADE_TEXT[cellGrade]}`}
+                            title={r ? `${ex.name}: ${r.displayValue || '—'} (${GRADE_LABELS[r.grade]})` : undefined}
+                          >
+                            {r ? (r.isExempt ? 'Miễn' : r.displayValue || '—') : '—'}
+                          </td>
+                        );
+                      })}
+                      <td className={`py-2 px-3 text-center whitespace-nowrap ${GRADE_STYLE[overall.grade]}`}>
+                        {GRADE_LABELS[overall.grade]}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}

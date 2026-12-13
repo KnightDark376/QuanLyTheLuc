@@ -1,9 +1,9 @@
-# HƯỚNG DẪN SỬ DỤNG PHẦN MỀM (USER MANUAL) — PHIÊN BẢN v1.1.0
+# HƯỚNG DẪN SỬ DỤNG PHẦN MỀM (USER MANUAL) — PHIÊN BẢN v1.2.0
 
 - **Tên phần mềm:** Quản lý Thể lực Quân nhân Nội bộ — Trường Sĩ quan Công binh
 - **Địa chỉ đơn vị:** 229B Bạch Đằng, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh — ĐT: `(0274) 3859 632`
 - **Đối tượng sử dụng:** Chỉ huy đơn vị, Cán bộ huấn luyện / Quân y, Người xem báo cáo
-- **Phiên bản áp dụng:** `v1.1.0` (`QuanLyTheLuc-TSQCB.exe` — Windows 64-bit)
+- **Phiên bản áp dụng:** `v1.2.0` (`QuanLyTheLuc-TSQCB.exe` — Windows 64-bit)
 
 ---
 
@@ -172,16 +172,27 @@ Hệ thống tích hợp sẵn **4 Bộ tiêu chuẩn** (*Tiêu chuẩn cho Họ
 2. **Tự động liên thông dữ liệu:** Khi lưu bản ghi mới, hệ thống tự động cập nhật trạng thái sức khỏe hiện hành và danh sách môn miễn vào Hồ sơ quân nhân và bảng Nhập điểm nhanh.
 3. **Ghi nhận hồi phục:** Khi quân nhân khỏi bệnh/chấn thương, tạo một bản ghi mới chọn **Loại 1**, bỏ tích toàn bộ môn miễn và ghi chú "Đã hồi phục, đủ điều kiện kiểm tra bình thường".
 
-### 4.6. Phân hệ Phân tích & Báo cáo
+### 4.6. Phân hệ Phân tích & Báo cáo *(Nâng cấp toàn diện ở v1.2.0)*
 1. **Chọn chế độ báo cáo:**
    - **Báo cáo theo từng đợt:** Chọn một đợt kiểm tra cụ thể (hiển thị bộ tiêu chuẩn áp dụng, ngày kiểm tra, địa điểm).
    - **Báo cáo định kỳ theo tháng:** Chọn **Tháng** cần tổng hợp (hệ thống tự động gom tất cả các đợt kiểm tra loại *Định kỳ* diễn ra trong tháng đó theo đúng thứ tự Lần 1, Lần 2, ...).
-2. **Lọc phạm vi & Nhóm tiêu chuẩn:** Lọc theo **Toàn đơn vị** hoặc từng **Đại đội**; dùng thanh nút nhóm tiêu chuẩn phía trên bảng chi tiết để xem tất cả 12 nội dung hoặc lọc riêng từng nhóm.
-3. **Phân tích trực quan:** Xem 5 thẻ KPI, biểu đồ đường **Xu hướng tiến bộ qua các đợt**, bảng xếp hạng **Quân nhân tiêu biểu**, biểu đồ cột **Tỷ lệ Đạt & Tỷ lệ Giỏi từng môn**, và bảng **Trung bình đơn vị theo 12 nội dung** đối chiếu mốc `G / K / Đ`.
-4. **Xuất Excel (`.xlsx`):**
+2. **Lọc phạm vi tới cấp Trung đội & Nhóm tiêu chuẩn:** Lọc theo **Toàn đơn vị**, từng **Đại đội** và từng **Trung đội** trực thuộc (phạm vi lọc áp dụng đồng bộ cho toàn bộ KPI, biểu đồ, văn bản giao ban và tệp Excel xuất ra); dùng thanh nút nhóm tiêu chuẩn phía trên bảng chi tiết để xem tất cả 12 nội dung hoặc lọc riêng từng nhóm.
+3. **Tóm tắt Báo cáo giao ban tự động (Mới ở v1.2.0):**
+   - Khối **Tóm tắt báo cáo giao ban tự động** tự động biên soạn văn bản tổng hợp chuẩn quân đội (5 phần: Tình hình chung, Tổng hợp xếp loại, Xếp hạng đơn vị, Môn nổi bật & cần khắc phục, Quân nhân tiêu biểu & cần kèm cặp) theo đúng phạm vi đang chọn.
+   - Bấm **Sao chép báo cáo** để chép nhanh toàn bộ nội dung dán vào Word/văn bản báo cáo; tích chọn **Kèm khi in A4** nếu muốn in kèm khối tóm tắt này ngay trên đầu biên bản A4.
+4. **Bảng xếp hạng thi đua Đại đội & Trung đội (Mới ở v1.2.0):**
+   - Chuyển đổi giữa **Cấp Đại đội** và **Cấp Trung đội**, tự động xếp thứ hạng (`#1`, `#2`, `#3`...) theo thứ tự ưu tiên: **Tỷ lệ Đạt → Tỷ lệ Khá–Giỏi → Điểm trung bình**, hiển thị thanh phân bổ 4 màu (Giỏi / Khá / Đạt / Không đạt).
+   - **Bấm trực tiếp vào bất kỳ hàng đơn vị nào** để lọc nhanh toàn bộ trang báo cáo về đơn vị đó.
+5. **So sánh 2 đợt kiểm tra bất kỳ & Top tiến bộ / tụt hạng (Mới ở v1.2.0):**
+   - Chọn **Đợt A (Gốc)** và **Đợt B (Đối chiếu)** (có nút đảo chiều nhanh) để xem 4 thẻ biến động KPI, bảng chênh lệch trung bình thực tế của từng nội dung và danh sách **Top 5 Tiến bộ nổi bật** cùng **Top 5 Cần quan tâm / Tụt hạng**.
+6. **Phân tích trực quan, Tìm kiếm/Lọc bảng & Bấm mở hồ sơ:**
+   - Xem 5 thẻ KPI, biểu đồ đường **Xu hướng tiến bộ qua các đợt**, bảng xếp hạng **Quân nhân tiêu biểu**, biểu đồ cột **Tỷ lệ Đạt & Tỷ lệ Giỏi từng môn**, và bảng **Trung bình đơn vị theo 12 nội dung** đối chiếu mốc `G / K / Đ`.
+   - Ngay phía trên bảng kết quả chi tiết hỗ trợ **Tìm kiếm nhanh** (tên, mã QN, cấp bậc, chức vụ), lọc theo **Xếp loại** (`Giỏi / Khá / Đạt / Không đạt / Miễn–Chưa`) và **Sắp xếp** (`Theo đơn vị`, `ĐTB cao → thấp`, `ĐTB thấp → cao`, `Tên A → Z`).
+   - **Bấm trực tiếp vào tên bất kỳ quân nhân nào** trong bảng báo cáo, bảng Quân nhân tiêu biểu hoặc bảng So sánh 2 đợt để mở ngay Hồ sơ & Biểu đồ Radar chi tiết.
+7. **Xuất Excel (`.xlsx`):**
    - Chế độ **Định kỳ theo tháng:** Tải tệp `Bao-cao-dinh-ky-thang-MM-YYYY.xlsx` gồm trang tổng hợp 3 tầng tiêu đề gộp (`TT | Họ và tên | Cấp bậc | Chức vụ | Đơn vị` → `Nhóm tiêu chuẩn` → `Tên nội dung kiểm tra` → `Lần 1 | Lần 2 | ...` → `Tổng kết tháng`) cộng thêm các trang chi tiết riêng từng lần.
    - Chế độ **Theo từng đợt:** Tải tệp `Ket-qua-the-luc-YYYY-MM-DD.xlsx` với bảng 2 tầng tiêu đề gộp (`TT | Họ và tên | Cấp bậc | Chức vụ | Đơn vị` → `Nhóm tiêu chuẩn` → `Tên nội dung kiểm tra` → `Xếp loại chung`), không có hàng hiển thị Lần.
-5. **In biên bản A4 ngang:** Bấm **In biên bản**, chọn khổ giấy **A4 Landscape** trong hộp thoại in của trình duyệt để in biên bản chính thức có Quốc hiệu, Tiêu ngữ và phần ký duyệt.
+8. **In biên bản A4 ngang:** Bấm **In biên bản**, chọn khổ giấy **A4 Landscape** trong hộp thoại in của trình duyệt để in biên bản chính thức có Quốc hiệu, Tiêu ngữ và phần ký duyệt.
 
 ### 4.7. Phân hệ Cài đặt & Sao lưu *(Chủ yếu dành cho Chỉ huy)*
 1. **Mạng LAN, Mã QR & Desktop App:** Xem địa chỉ IP Wi-Fi chính (hệ thống tự sắp xếp ưu tiên dải Wi-Fi thực lên đầu), quét **mã QR ngoại tuyến** bằng Camera iPhone/iPad (bấm vào từng địa chỉ IP nếu muốn đổi mã QR tương ứng), xem hướng dẫn ghim lên Màn hình chính iOS, kích thước CSDL và danh sách các thiết bị đang kết nối trực tiếp.
