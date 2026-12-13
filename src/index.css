@@ -28,10 +28,23 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* ==========================================================================
@@ -62,12 +75,14 @@
   }
 
   html.dark .bg-white:not(.keep-light),
+  html.dark .bg-white\/95:not(.keep-light),
   html.dark .bg-\[\#FFFDF8\]:not(.keep-light) {
     background-color: #1B1F27 !important;
   }
 
   html.dark .bg-\[\#FBF6E8\],
   html.dark .bg-\[\#FBF7EC\],
+  html.dark .bg-\[\#FBF8EE\],
   html.dark .bg-\[\#F5EEDB\],
   html.dark .bg-\[\#FFFBF0\] {
     background-color: #232833 !important;

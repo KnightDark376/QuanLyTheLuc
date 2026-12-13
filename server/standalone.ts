@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type {Request, Response} from 'express';
@@ -85,9 +86,9 @@ function resolveWritableDataDir(): string {
   }
 }
 
-function openDesktopWindow(port: number): void {
+function openDesktopWindow(port: number, dataDir: string): void {
   const safePort = Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
-  // Use 127.0.0.1 instead of localhost so any legacy Workbox SW cached on localhost never shadows new .exe builds
+  // Use 127.0.0.1 + dedicated isolated browser profile so legacy Edge/Chrome SW caches never shadow new .exe builds
   const targetUrl = `http://127.0.0.1:${safePort}/?v=${encodeURIComponent(APP_BUILD_ID)}`;
 
   if (process.platform === 'win32') {
@@ -98,9 +99,27 @@ function openDesktopWindow(port: number): void {
       'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     ];
 
+    const browserProfileDir = path.join(dataDir, 'browser-profile');
+    try {
+      if (!fs.existsSync(browserProfileDir)) {
+        fs.mkdirSync(browserProfileDir, {recursive: true});
+      }
+    } catch {
+      // Fall back to default profile if directory creation fails
+    }
+
     for (const browserPath of candidates) {
       if (fs.existsSync(browserPath)) {
-        const child = spawn(browserPath, [`--app=${targetUrl}`, '--window-size=1360,860'], {
+        const args = [
+          `--app=${targetUrl}`,
+          '--window-size=1360,860',
+          '--no-first-run',
+          '--no-default-browser-check',
+        ];
+        if (fs.existsSync(browserProfileDir)) {
+          args.push(`--user-data-dir=${browserProfileDir}`);
+        }
+        const child = spawn(browserPath, args, {
           detached: true,
           stdio: 'ignore',
           shell: false,
@@ -161,26 +180,148 @@ function checkExistingInstance(port: number): Promise<ExistingInstanceInfo> {
   });
 }
 
+function requestGracefulUpgradeShutdown(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: '/api/system/shutdown-for-upgrade',
+        method: 'POST',
+        timeout: 1500,
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode === 200);
+      }
+    );
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.end();
+  });
+}
+
+function isPortAvailable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const tester = net.createServer();
+    tester.once('error', () => resolve(false));
+    tester.once('listening', () => {
+      tester.close(() => resolve(true));
+    });
+    tester.listen(port, '0.0.0.0');
+  });
+}
+
+async function findAvailablePort(startPort: number, maxAttempts = 20): Promise<number> {
+  for (let offset = 0; offset < maxAttempts; offset++) {
+    const candidate = startPort + offset;
+    if (await isPortAvailable(candidate)) {
+      return candidate;
+    }
+  }
+  return startPort;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function loadSeaModule(): Promise<{isSea: () => boolean; getRawAsset: (key: string) => ArrayBuffer} | null> {
+  // Prefer synchronous require('node:sea') inside Node.js CJS Single Executable Applications
+  try {
+    if (typeof require === 'function') {
+      const mod = require('node:sea') as {isSea?: () => boolean; getRawAsset?: (key: string) => ArrayBuffer};
+      if (mod && typeof mod.isSea === 'function' && typeof mod.getRawAsset === 'function') {
+        return mod as {isSea: () => boolean; getRawAsset: (key: string) => ArrayBuffer};
+      }
+    }
+  } catch {
+    // Fall through to dynamic import
+  }
+
+  try {
+    const mod = (await import('node:sea')) as unknown as {
+      isSea?: () => boolean;
+      getRawAsset?: (key: string) => ArrayBuffer;
+    };
+    if (mod && typeof mod.isSea === 'function' && typeof mod.getRawAsset === 'function') {
+      return mod as {isSea: () => boolean; getRawAsset: (key: string) => ArrayBuffer};
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 async function bootStandalone(): Promise<void> {
   const dataDir = resolveWritableDataDir();
+  const desiredPort = Number(process.env.PORT || 3000);
+  let activePort = desiredPort;
+  let replacedOldBuildPort: number | null = null;
+
+  // Check if an instance is already running BEFORE importing server.ts so PORT & LAN URLs stay accurate
+  const existing = await checkExistingInstance(desiredPort);
+  if (existing.running) {
+    if (existing.buildId === APP_BUILD_ID) {
+      console.log('==============================================================');
+      console.log('  TRUONG SI QUAN CONG BINH - QUAN LY THE LUC QUAN NHAN');
+      console.log(`  Phan mem (${APP_BUILD_ID}) dang chay san tai http://127.0.0.1:${desiredPort}`);
+      console.log('  Dang mo cua so ung dung...');
+      console.log('==============================================================');
+      openDesktopWindow(desiredPort, dataDir);
+      setTimeout(() => process.exit(0), 1500);
+      return;
+    }
+
+    // Different (older) version is occupying desiredPort — ask it to yield cleanly first
+    console.log('==============================================================');
+    console.log(`  Phat hien phien ban khac (${existing.buildId || 'ban cu'}) dang chay tren cong ${desiredPort}.`);
+    const shutdownAccepted = await requestGracefulUpgradeShutdown(desiredPort);
+    if (shutdownAccepted) {
+      for (let i = 0; i < 15; i++) {
+        await delay(150);
+        if (await isPortAvailable(desiredPort)) break;
+      }
+    }
+
+    if (!(await isPortAvailable(desiredPort))) {
+      // Legacy .exe without upgrade handoff is still running: pick next free port so new version opens immediately!
+      activePort = await findAvailablePort(desiredPort + 1, 20);
+      replacedOldBuildPort = desiredPort;
+      console.log(`  Cong ${desiredPort} van dang bi ban cu giu -> Tu dong chay phien ban moi tren cong ${activePort}!`);
+      console.log(`  (Khuyen nghi dong cua so ban cu tren cong ${desiredPort} de tranh nham lan)`);
+    }
+    console.log('==============================================================');
+  }
+
   process.env.QUANLUC_STANDALONE = '1';
   process.env.QUANLUC_DATA_DIR = dataDir;
   process.env.QUANLUC_BUILD_ID = APP_BUILD_ID;
+  process.env.PORT = String(activePort);
   process.env.NODE_ENV = 'production';
 
   const {app, server, PORT, getLocalLanUrls} = await import('../server.ts');
 
-  // Load SEA embedded frontend assets (or fall back to ./dist on disk)
-  let seaModule: {isSea: () => boolean; getRawAsset: (key: string) => ArrayBuffer} | null = null;
-  try {
-    seaModule = (await import('node:sea')) as unknown as {
-      isSea: () => boolean;
-      getRawAsset: (key: string) => ArrayBuffer;
-    };
-  } catch {
-    seaModule = null;
-  }
+  // Allow future newer .exe builds on the same machine to cleanly request port handoff
+  app.post('/api/system/shutdown-for-upgrade', (req: Request, res: Response) => {
+    const remote = req.socket.remoteAddress || '';
+    const isLocal = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+    if (!isLocal) {
+      res.status(403).json({error: 'Forbidden'});
+      return;
+    }
+    res.json({ok: true, buildId: APP_BUILD_ID});
+    setTimeout(() => {
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 500).unref();
+    }, 100);
+  });
 
+  // Load SEA embedded frontend assets (or fall back to ./dist on disk when running unpackaged)
+  const seaModule = await loadSeaModule();
   const assetCache = new Map<string, Buffer>();
   const useSeaAssets = Boolean(seaModule && seaModule.isSea());
 
@@ -190,6 +331,7 @@ async function bootStandalone(): Promise<void> {
     for (const key of assetKeys) {
       assetCache.set(key, Buffer.from(seaModule.getRawAsset(key)));
     }
+    console.log(`[SEA] Da nap ${assetCache.size} tep giao dien nhung (Build: ${APP_BUILD_ID})`);
 
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
@@ -198,7 +340,7 @@ async function bootStandalone(): Promise<void> {
       }
 
       // Always serve cache-clearing network-only Service Worker in standalone .exe mode
-      if (req.path === '/sw.js') {
+      if (req.path === '/sw.js' || req.path === '/dev-sw.js') {
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         setNoCacheHeaders(res);
         res.send(STANDALONE_NETWORK_ONLY_SW);
@@ -237,7 +379,7 @@ async function bootStandalone(): Promise<void> {
     });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.get('/sw.js', (_req: Request, res: Response) => {
+    app.get(['/sw.js', '/dev-sw.js'], (_req: Request, res: Response) => {
       res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
       setNoCacheHeaders(res);
       res.send(STANDALONE_NETWORK_ONLY_SW);
@@ -247,32 +389,6 @@ async function bootStandalone(): Promise<void> {
       setNoCacheHeaders(res);
       res.sendFile(path.join(distDir, 'index.html'));
     });
-  }
-
-  // Check if already running on default port
-  const existing = await checkExistingInstance(PORT);
-  if (existing.running) {
-    if (existing.buildId !== APP_BUILD_ID) {
-      console.log('==============================================================');
-      console.log('  CANH BAO: MOT PHIEN BAN KHAC DANG CHAY TREN CONG ' + PORT + '!');
-      console.log('  Phien ban dang chay : ' + (existing.buildId || 'ban cu truoc day'));
-      console.log('  Phien ban vua mo    : ' + APP_BUILD_ID);
-      console.log('--------------------------------------------------------------');
-      console.log('  Vui long DONG CUA SO may chu ban cu truoc,');
-      console.log('  sau do mo lai file QuanLyTheLuc-TSQCB.exe moi nay!');
-      console.log('==============================================================');
-      setTimeout(() => process.exit(1), 8000);
-      return;
-    }
-
-    console.log('==============================================================');
-    console.log('  TRUONG SI QUAN CONG BINH - QUAN LY THE LUC QUAN NHAN');
-    console.log('  Phan mem dang chay san tai http://127.0.0.1:' + PORT);
-    console.log('  Dang mo cua so ung dung...');
-    console.log('==============================================================');
-    openDesktopWindow(PORT);
-    setTimeout(() => process.exit(0), 1500);
-    return;
   }
 
   server.on('error', (err: NodeJS.ErrnoException) => {
@@ -294,11 +410,14 @@ async function bootStandalone(): Promise<void> {
     console.log(`  May chu cuc bo : http://127.0.0.1:${PORT}`);
     console.log(`  Chia se LAN    : ${lanUrls.join(' | ')}`);
     console.log(`  Du lieu SQLite : ${path.join(dataDir, 'quanluc.db')}`);
+    if (replacedOldBuildPort !== null) {
+      console.log(`  LUU Y NANG CAP : Ban cu dang giu cong ${replacedOldBuildPort}, ban moi chay cong ${PORT}.`);
+    }
     console.log('--------------------------------------------------------------');
     console.log('  LUU Y: Giu cua so nay mo khi cac may trong mang LAN dang su dung.');
     console.log('         Dong cua so nay de tat may chu an toan.');
     console.log('==============================================================');
-    openDesktopWindow(PORT);
+    openDesktopWindow(PORT, dataDir);
   });
 }
 

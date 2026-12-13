@@ -1,13 +1,41 @@
 import type {AuthUser, BootstrapSnapshot, LanNetworkInfo} from '../shared/types.ts';
 
-let memoryToken: string | null = null;
+const AUTH_TOKEN_STORAGE_KEY = 'tsqcb_auth_token';
+
+function readStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+let memoryToken: string | null = typeof window !== 'undefined' ? readStoredToken() : null;
 
 export function setAuthToken(token: string | null): void {
   memoryToken = token;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota or private browsing restrictions
+  }
 }
 
 export function getAuthToken(): string | null {
   return memoryToken;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
 }
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -33,13 +61,17 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
       data && typeof data === 'object' && 'error' in data && typeof (data as {error: unknown}).error === 'string'
         ? (data as {error: string}).error
         : `Lỗi máy chủ (${res.status})`;
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
   return data as T;
 }
 
 export const api = {
-  authStatus: () => request<{needsSetup: boolean; unitName: string; parentUnitName: string}>('/api/auth/status'),
+  authStatus: () =>
+    request<{needsSetup: boolean; unitName: string; parentUnitName: string; buildId?: string}>('/api/auth/status', {
+      cache: 'no-store',
+    }),
+  authMe: () => request<{user: AuthUser}>('/api/auth/me', {cache: 'no-store'}),
   setupCommander: (payload: {
     username: string;
     password: string;
@@ -55,8 +87,8 @@ export const api = {
       body: JSON.stringify({username, password}),
     }),
   logout: () => request<{ok: boolean}>('/api/auth/logout', {method: 'POST'}),
-  bootstrap: () => request<BootstrapSnapshot>('/api/bootstrap'),
-  lanInfo: () => request<LanNetworkInfo>('/api/lan-info'),
+  bootstrap: () => request<BootstrapSnapshot>('/api/bootstrap', {cache: 'no-store'}),
+  lanInfo: () => request<LanNetworkInfo>('/api/lan-info', {cache: 'no-store'}),
 
   createUnit: (payload: {name: string; code: string; type: 'company' | 'platoon'; parentId?: string | null; commanderName: string}) =>
     request<{id: string}>('/api/units', {method: 'POST', body: JSON.stringify(payload)}),

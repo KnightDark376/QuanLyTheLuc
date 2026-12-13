@@ -27,7 +27,7 @@ Công tác huấn luyện và kiểm tra thể lực tại Trường Sĩ quan C�
 | **FR-05** | **Nhập điểm nhanh & Chấm tự động** | Chọn đợt kiểm tra tự động áp dụng đúng bộ tiêu chuẩn; hỗ trợ lọc theo Đại đội, Trung đội, Quân nhân cụ thể và Nhóm tiêu chuẩn; phân tích linh hoạt định dạng nhập liệu; chấm xếp loại tức thì từng môn và xếp loại chung; hỗ trợ miễn môn & lưu hàng loạt (batch upsert). |
 | **FR-06** | **Sổ theo dõi sức khỏe & Miễn giảm** | Lưu nhật ký quân y theo thời gian; phân loại sức khỏe (`Loại 1/2/3/Tạm miễn`), chỉ định miễn từng môn cụ thể & ngày tái kiểm tra; tự động đồng bộ sang Hồ sơ, Nhập điểm nhanh và danh sách cần chú ý. |
 | **FR-07** | **Tổng quan, Phân tích & Xuất Báo cáo** | Bảng điều khiển Tổng quan (4 KPI, 5 thẻ nhóm tiêu chuẩn, biểu đồ thanh ngang so sánh theo tên Đại đội kèm mốc chỉ tiêu, biểu đồ đường so sánh các Đại đội theo 12 nội dung, danh sách cần chú ý). Xuất Excel `.xlsx` đúng mẫu quân sự (3 tầng gộp cho Định kỳ theo tháng; 2 tầng gộp không hàng Lần cho từng đợt) và In biên bản A4 ngang. |
-| **FR-08** | **Đồng bộ LAN & Sao lưu dữ liệu** | Đồng bộ dữ liệu tức thì giữa nhiều máy tính/máy tính bảng trong cùng LAN/Wi-Fi qua WebSocket; hiển thị danh sách máy đang kết nối; sao lưu và khôi phục toàn bộ CSDL bằng tệp JSON. |
+| **FR-08** | **Đồng bộ LAN, iPhone & Sao lưu dữ liệu** | Đồng bộ dữ liệu tức thì giữa nhiều máy tính, iPhone/iPad trong cùng LAN/Wi-Fi qua WebSocket có nhịp tim Heartbeat và tự động phục hồi sau khi khóa màn hình; sinh mã QR ngoại tuyến kết nối nhanh; giao diện thẻ chấm điểm cảm ứng cho điện thoại ngoài thao trường; sao lưu và khôi phục toàn bộ CSDL bằng tệp JSON. |
 
 ### 1.3. Yêu cầu phi chức năng (Non-Functional Requirements)
 - **Độc lập hạ tầng (Offline-first / Zero-dependency):** Đóng gói thành 01 tệp `.exe` duy nhất cho Windows 64-bit; không yêu cầu Internet, không cần cài Node.js, cơ sở dữ liệu hay trình quản trị ngoài.
@@ -59,11 +59,15 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
                  |  HTTP/REST + WebSocket qua mạng LAN / Wi-Fi nội bộ
       +----------+--------------------+--------------------+
       v                               v                    v
-[Máy Chỉ huy]                 [Laptop Cán bộ ĐĐ1]   [Tablet Thao trường]
-(Cửa sổ Desktop App)          (Edge / Chrome LAN)   (Chrome / Safari LAN)
+[Máy Chỉ huy]                 [Laptop Cán bộ ĐĐ1]   [iPhone / iPad Thao trường]
+(Cửa sổ Desktop App)          (Edge / Chrome LAN)   (Quét QR Offline → Safari PWA)
 ```
 
-- **Luồng đồng bộ thời gian thực:** Khi một máy trạm gửi yêu cầu ghi dữ liệu (ví dụ `POST /api/results/batch`), máy chủ xác thực token & quyền hạn, thực thi giao dịch SQLite, sau đó phát sự kiện `sync:refresh` (kèm tên người thao tác và tóm tắt thay đổi) qua WebSocket tới mọi máy trạm đã xác thực. Các máy trạm nhận tín hiệu sẽ tự động tải lại trạng thái mới nhất (`GET /api/bootstrap`) và hiển thị thông báo nổi (toast) đồng bộ.
+- **Luồng đồng bộ thời gian thực & Độ bền với thiết bị di động (iOS Safari):**
+  - Khi một máy trạm gửi yêu cầu ghi dữ liệu (ví dụ `POST /api/results/batch`), máy chủ xác thực token & quyền hạn, thực thi giao dịch SQLite, sau đó phát sự kiện `sync:refresh` (kèm `actorId`, tên người thao tác và tóm tắt thay đổi) qua WebSocket tới mọi thiết bị đã xác thực.
+  - Phía máy chủ duy trì cơ chế **Heartbeat Ping/Pong mỗi 25 giây** để tự động phát hiện và dọn sạch các kết nối đã ngắt khi điện thoại tắt màn hình hoặc ra khỏi vùng phủ Wi-Fi; các cổng đọc trạng thái (`/api/auth/me`, `/api/bootstrap`, `/api/lan-info`) gắn cờ `Cache-Control: no-store` chống đọc dữ liệu cũ từ bộ nhớ đệm Safari.
+  - Phía máy trạm iPhone lưu phiên đăng nhập bền vững trong `localStorage` kết hợp xác thực phục hồi qua `/api/auth/me`, tự động gửi gói thăm dò `ping` khi mở lại màn hình (`visibilitychange` / `pageshow` / `online`), nối lại WebSocket và đồng bộ bù toàn bộ dữ liệu phát sinh trong lúc thiết bị ngủ.
+  - Tự động chấm điểm ưu tiên giao diện mạng (`getLocalLanUrls`) để đưa địa chỉ Wi-Fi thực (`192.168.x.x` / `10.x.x.x`) lên đầu danh sách và làm nguồn tạo **Mã QR SVG 100% ngoại tuyến**, loại bỏ nhầm lẫn từ card mạng ảo (WSL, Docker, Hyper-V) hay địa chỉ tự gán `169.254.x.x`.
 
 ### 2.2. Thiết kế Cơ sở dữ liệu (SQLite — 10 bảng quan hệ)
 
@@ -91,7 +95,7 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 - **Kiến trúc Chế độ Tối (Dark Mode):**
   - Kích hoạt bằng lớp `.dark` trên phần tử gốc `<html>`, lưu bền vững trên từng trình duyệt qua khóa `localStorage['tsqcb_theme']` và khôi phục tức thì bằng đoạn mã đồng bộ trong `<head>` của `index.html` để loại bỏ hoàn toàn hiện tượng nháy sáng khi tải lại trang.
   - Bảng màu tối sử dụng nền than chì sâu (`#111318`), thẻ nổi (`#1B1F27`), viền trầm (`#313744`), chữ trắng ngà (`#F1EDE4`), thanh tiêu đề & thanh bên chuyển sắc đỏ trầm (`#541312 → #350B0A`), tự động điều chỉnh lưới/trục/chú giải của toàn bộ biểu đồ Recharts và được bao bọc trong `@media not print` để bảo toàn tuyệt đối định dạng nền trắng chữ đen khi in biên bản A4.
-- **Hệ chữ & Bố cục toàn màn hình:** Phông chữ `Plus Jakarta Sans` (tiêu đề), `Be Vietnam Pro` (nội dung tiếng Việt tối ưu dấu thanh), `JetBrains Mono` kết hợp `tabular-nums` (toàn bộ bảng điểm và số liệu KPI). Khung nội dung chính mở rộng toàn chiều rộng màn hình sau thanh bên `240px`.
+- **Hệ chữ, Bố cục đa thiết bị & Công thái học thao trường (iPhone):** Phông chữ `Plus Jakarta Sans` (tiêu đề), `Be Vietnam Pro` (nội dung tiếng Việt tối ưu dấu thanh), `JetBrains Mono` kết hợp `tabular-nums` (toàn bộ bảng điểm và số liệu KPI). Khung nội dung Desktop mở rộng toàn màn hình sau thanh bên `240px`; trên điện thoại iPhone (`375px–430px`), hỗ trợ `viewport-fit=cover` (`pt-safe` / `pb-safe`), nút chạm tối thiểu `44×44px`, ô nhập liệu cỡ `16px` triệt tiêu hiện tượng tự zoom của iOS Safari, chế độ **Thẻ chấm điểm theo từng quân nhân** kèm điều hướng **Trước / Tiếp theo** và thanh lưu cố định gọn trong vùng ngón cái.
 
 ### 2.4. Thiết kế Thuật toán nghiệp vụ cốt lõi (`src/shared/scoring.ts`)
 1. **Phân tích đầu vào đa định dạng (`parseMeasurementInput`):** Chấp nhận đồng thời dấu `.` và `,`, ký hiệu giây `13"4`, phút:giây `12:30` / `12'30"` hoặc tổng giây `750`, quy chuẩn về một giá trị số gốc (`rawValue`) duy nhất để so sánh và vẽ biểu đồ chính xác.
@@ -108,7 +112,7 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 
 | Lớp hệ thống | Công nghệ & Thư viện sử dụng | Phiên bản |
 | :--- | :--- | :---: |
-| **Giao diện Frontend** | React, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons, Recharts | React `19.0`, Tailwind `4.3`, Recharts `3.11` |
+| **Giao diện Frontend** | React, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons, Recharts, `qrcode` (SVG offline) | React `19.0`, Tailwind `4.3`, Recharts `3.11`, qrcode `1.5` |
 | **Công cụ Build & PWA** | Vite, `vite-plugin-pwa` | Vite `8.3` |
 | **Máy chủ Backend** | Node.js Runtime, Express, WebSocket (`ws`), `node:crypto` | Node `v22`, Express `4.21`, ws `8.23` |
 | **Cơ sở dữ liệu** | SQLite tích hợp sẵn trong Node (`node:sqlite` — `DatabaseSync`, chế độ WAL) | Native SQLite (Node 22) |
@@ -139,11 +143,12 @@ Hệ thống áp dụng kiến trúc **Client–Server cục bộ nhúng trong m
 │       ├── DashboardView.tsx         # Phân hệ Tổng quan (KPI, 5 nhóm chuẩn, biểu đồ ngang & biểu đồ đường Đại đội)
 │       ├── RosterView.tsx            # Phân hệ Hồ sơ quân nhân (Danh sách + Toàn màn hình chi tiết 12 biểu đồ)
 │       ├── SoldierCompareModal.tsx   # Cửa sổ so sánh đối chiếu trực tiếp 2 quân nhân
-│       ├── QuickScoreView.tsx        # Phân hệ Nhập điểm nhanh theo đợt, lọc học viên & nhóm tiêu chuẩn
+│       ├── QuickScoreView.tsx        # Phân hệ Nhập điểm nhanh (Thẻ quân nhân iPhone & Bảng ma trận Desktop)
 │       ├── ScheduleView.tsx          # Phân hệ Lịch kiểm tra & gán bộ tiêu chuẩn
 │       ├── HealthView.tsx            # Phân hệ Sổ sức khỏe & đồng bộ miễn môn
 │       ├── AnalyticsReportsView.tsx  # Phân hệ Phân tích, Xếp hạng, Bảng báo cáo & Xuất Excel / In A4
-│       └── AdminLanView.tsx          # Phân hệ Cài đặt, Quản trị LAN, Bộ tiêu chuẩn, Đơn vị, Tài khoản & Sao lưu
+│       ├── OfflineQrCode.tsx         # Sinh mã QR dạng vector SVG 100% ngoại tuyến cho kết nối nhanh iPhone
+│       └── AdminLanView.tsx          # Phân hệ Cài đặt, Mã QR LAN, Bộ tiêu chuẩn, Đơn vị, Tài khoản & Sao lưu
 └── scripts/
     ├── build-release.mjs             # Quy trình tự động 7 bước đóng gói tệp QuanLyTheLuc-TSQCB.exe
     └── generate-docs-pdf.mjs         # Sinh tự động các tệp tài liệu PDF tiếng Việt chuẩn mẫu nhà trường

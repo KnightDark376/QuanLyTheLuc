@@ -9,7 +9,9 @@ import {
   Package,
   Pencil,
   Plus,
+  QrCode,
   ShieldCheck,
+  Smartphone,
   Trash2,
   Upload,
   Wifi,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import {api} from '../lib/api.ts';
 import {usePWAInstall} from '../lib/usePWAInstall.ts';
+import {OfflineQrCode} from './OfflineQrCode.tsx';
 import {
   ROLE_LABELS,
   findStandard,
@@ -42,6 +45,7 @@ interface AdminLanViewProps {
   lanInfo: LanNetworkInfo | null;
   activeClients: ConnectedClientInfo[];
   wsConnected: boolean;
+  appBuildId?: string;
   onMutated: () => Promise<void>;
   onToast: (msg: string) => void;
 }
@@ -54,6 +58,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   lanInfo,
   activeClients,
   wsConnected,
+  appBuildId,
   onMutated,
   onToast,
 }) => {
@@ -62,6 +67,7 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
 
   const [subTab, setSubTab] = useState<SubTab>('lan');
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [selectedQrUrl, setSelectedQrUrl] = useState<string>('');
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [releaseFiles, setReleaseFiles] = useState<
     Array<{
@@ -245,13 +251,41 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
   const unitMap = useMemo(() => new Map(data.units.map((u) => [u.id, u.name])), [data.units]);
 
   const copyToClipboard = async (url: string) => {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      // Fallback for plain HTTP LAN (e.g. http://192.168.x.x:3000 on iPhone Safari)
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
       setCopiedUrl(url);
       onToast(`Đã sao chép địa chỉ LAN: ${url}`);
       setTimeout(() => setCopiedUrl(null), 2000);
-    } catch {
-      onToast('Không thể sao chép tự động, vui lòng bôi đen địa chỉ.');
+    } else {
+      onToast('Không thể sao chép tự động, vui lòng chạm giữ địa chỉ để sao chép.');
     }
   };
 
@@ -565,43 +599,93 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
       </div>
 
       {/* TAB 1: LAN & DESKTOP APP */}
-      {subTab === 'lan' && (
+      {subTab === 'lan' && (() => {
+        const availableUrls =
+          lanInfo?.lanUrls && lanInfo.lanUrls.length > 0 ? lanInfo.lanUrls : [window.location.origin];
+        const activeQrUrl = availableUrls.includes(selectedQrUrl) ? selectedQrUrl : availableUrls[0];
+
+        return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg p-6 space-y-5">
+          <div className="lg:col-span-7 bg-white border border-[#DDD0B1] rounded-lg p-5 sm:p-6 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="font-display text-base font-bold text-[#3A1B12]">
-                  Địa chỉ truy cập trong mạng LAN / Wi-Fi đơn vị
+                  Địa chỉ truy cập & Mã QR mạng LAN / Wi-Fi đơn vị
                 </h3>
                 <p className="text-xs text-[#6B4E3D] mt-1">
-                  Các máy tính, laptop hoặc máy tính bảng kết nối chung bộ phát Wi-Fi / mạng LAN chỉ cần mở một trong các địa chỉ sau:
+                  Máy tính, iPhone, iPad cùng mạng Wi-Fi / LAN chỉ cần mở Camera quét mã QR bên dưới hoặc truy cập địa chỉ:
                 </p>
               </div>
               <Wifi className="w-5 h-5 text-[#7C1D1B] shrink-0" />
             </div>
 
-            <div className="space-y-2.5">
-              {(lanInfo?.lanUrls || [window.location.origin]).map((url) => (
-                <div
-                  key={url}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#F4ECD8] border border-[#DDD0B1] rounded"
-                >
-                  <code className="font-mono text-sm text-[#3A1B12] select-all truncate">{url}</code>
-                  <button
-                    onClick={() => copyToClipboard(url)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-white border border-[#DDD0B1] hover:bg-[#F5E5DC] text-[#3A1B12] rounded transition-colors shrink-0 cursor-pointer"
-                  >
-                    {copiedUrl === url ? <Check className="w-3.5 h-3.5 text-[#1F6B3B]" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedUrl === url ? 'Đã chép' : 'Sao chép'}
-                  </button>
+            {/* Offline QR Quick-Connect Block for iPhone/iPad */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-4 bg-[#FBF6E8] border border-[#DDD0B1] rounded-lg">
+              <div className="shrink-0">
+                <OfflineQrCode
+                  value={activeQrUrl}
+                  size={148}
+                  label={`Mã QR mở Quân Lực tại ${activeQrUrl}`}
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C1D1B]">
+                  <QrCode className="w-3.5 h-3.5" />
+                  Quét bằng Camera iPhone / iPad (100% ngoại tuyến)
                 </div>
-              ))}
+                <p className="font-mono text-sm font-semibold text-[#3A1B12] break-all select-all">
+                  {activeQrUrl}
+                </p>
+                <p className="text-xs text-[#6B4E3D] leading-relaxed">
+                  Đảm bảo iPhone và máy chủ Windows đang kết nối chung một bộ phát Wi-Fi. Nếu điện thoại chưa vào được, kiểm tra Windows Defender Firewall đã cho phép ứng dụng truy cập <strong>Private network</strong> (cổng <span className="font-mono">{lanInfo?.port || 3000}</span>).
+                </p>
+              </div>
             </div>
 
-            <div className="pt-4 border-t border-[#EDE4CE] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-2.5">
+              {availableUrls.map((url, idx) => {
+                const isSelectedQr = url === activeQrUrl;
+                return (
+                  <div
+                    key={url}
+                    className={`flex items-center justify-between gap-2 sm:gap-3 px-3.5 py-2.5 rounded border transition-colors ${
+                      isSelectedQr
+                        ? 'bg-[#F4ECD8] border-[#C9B37E]'
+                        : 'bg-[#FFFDF8] border-[#DDD0B1]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedQrUrl(url)}
+                      className="min-w-0 flex-1 text-left flex items-center gap-2 cursor-pointer"
+                      title="Chọn làm địa chỉ hiển thị trên mã QR"
+                    >
+                      <code className="font-mono text-xs sm:text-sm text-[#3A1B12] select-all truncate">
+                        {url}
+                      </code>
+                      {idx === 0 && (
+                        <span className="hidden sm:inline text-[10px] font-semibold text-[#1F6B3B] shrink-0">
+                          (Wi-Fi chính)
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(url)}
+                      className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-white border border-[#DDD0B1] hover:bg-[#F5E5DC] text-[#3A1B12] rounded transition-colors shrink-0 cursor-pointer"
+                    >
+                      {copiedUrl === url ? <Check className="w-3.5 h-3.5 text-[#1F6B3B]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedUrl === url ? 'Đã chép' : 'Sao chép'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-4 border-t border-[#EDE4CE] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
                 <p className="text-[#6B4E3D]">Máy chủ lưu trữ cục bộ</p>
-                <p className="font-mono text-[#3A1B12] mt-0.5">{lanInfo?.hostname || 'localhost'}</p>
+                <p className="font-mono text-[#3A1B12] mt-0.5 truncate">{lanInfo?.hostname || 'localhost'}</p>
               </div>
               <div>
                 <p className="text-[#6B4E3D]">Tệp SQLite (.db)</p>
@@ -609,48 +693,59 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
                   {lanInfo ? `${(lanInfo.dbSizeBytes / 1024).toFixed(1)} KB` : 'Đang hoạt động'}
                 </p>
               </div>
+              <div>
+                <p className="text-[#6B4E3D]">Phiên bản đang chạy</p>
+                <p className="font-mono text-[#3A1B12] mt-0.5 truncate">
+                  {appBuildId || 'v1.0.0'}
+                </p>
+              </div>
             </div>
 
-            {/* Desktop PWA Install Block */}
+            {/* Desktop & iPhone Home Screen Install Block */}
             <div className="pt-4 border-t border-[#EDE4CE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-sm font-semibold text-[#3A1B12] flex items-center gap-2">
-                  <Laptop className="w-4 h-4 text-[#7C1D1B]" />
-                  Cài đặt dạng Phần mềm Desktop độc lập (PWA)
+                  {isIOS ? (
+                    <Smartphone className="w-4 h-4 text-[#7C1D1B]" />
+                  ) : (
+                    <Laptop className="w-4 h-4 text-[#7C1D1B]" />
+                  )}
+                  {isIOS ? 'Ghim lên Màn hình chính iPhone / iPad' : 'Cài đặt dạng Phần mềm Desktop độc lập (PWA)'}
                 </h4>
                 <p className="text-xs text-[#6B4E3D] mt-0.5">
-                  Mở Quân Lực thành cửa sổ ứng dụng riêng ngoài màn hình Desktop (Windows/macOS/Linux), không thanh địa chỉ trình duyệt.
+                  {isIOS
+                    ? 'Mở Quân Lực toàn màn hình ngoài thao trường như ứng dụng cài sẵn, thao tác một tay nhanh chóng.'
+                    : 'Mở Quân Lực thành cửa sổ ứng dụng riêng ngoài màn hình Desktop (Windows/macOS/Linux), không thanh địa chỉ trình duyệt.'}
                 </p>
               </div>
               <div className="shrink-0">
                 {isInstalled ? (
-                  <span className="text-xs font-medium text-[#1F6B3B]">Đang chạy chế độ Desktop App</span>
+                  <span className="text-xs font-medium text-[#1F6B3B]">Đang chạy chế độ Ứng dụng độc lập</span>
                 ) : isInstallable ? (
                   <button
                     onClick={install}
-                    className="px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] text-white text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Cài đặt lên Desktop
                   </button>
-                ) : isIOS ? (
-                  <button
-                    onClick={() => setShowIOSGuide(!showIOSGuide)}
-                    className="px-3.5 py-2 border border-[#DDD0B1] hover:bg-[#EDE2C6] text-xs font-medium text-[#3A1B12] rounded cursor-pointer"
-                  >
-                    Hướng dẫn cài trên iPad/iPhone
-                  </button>
                 ) : (
-                  <span className="text-xs text-[#6B4E3D]">
-                    Bấm biểu tượng cài đặt trên thanh địa chỉ Chrome / Edge
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowIOSGuide(!showIOSGuide)}
+                    className="min-h-[40px] px-3.5 py-2 border border-[#DDD0B1] hover:bg-[#EDE2C6] text-xs font-medium text-[#3A1B12] rounded cursor-pointer"
+                  >
+                    {showIOSGuide ? 'Ẩn hướng dẫn iPhone/iPad' : 'Hướng dẫn cài trên iPhone/iPad'}
+                  </button>
                 )}
               </div>
             </div>
 
             {showIOSGuide && (
-              <div className="p-3 bg-[#F4ECD8] border border-[#DDD0B1] rounded text-xs text-[#3A1B12]">
-                Trên Safari iPhone/iPad: Bấm nút <strong>Chia sẻ (Share)</strong> → chọn{' '}
-                <strong>Thêm vào Màn hình chính (Add to Home Screen)</strong>.
+              <div className="p-3.5 bg-[#F4ECD8] border border-[#DDD0B1] rounded-lg text-xs text-[#3A1B12] space-y-1.5">
+                <p className="font-semibold text-[#7C1D1B]">Cách ghim trên Safari iPhone / iPad:</p>
+                <p>1. Mở địa chỉ mạng LAN phía trên bằng trình duyệt <strong>Safari</strong> (hoặc quét mã QR bằng Camera).</p>
+                <p>2. Chạm nút <strong>Chia sẻ (Share)</strong> ở thanh dưới cùng của Safari.</p>
+                <p>3. Chọn <strong>Thêm vào Màn hình chính (Add to Home Screen)</strong> → bấm <strong>Thêm</strong>.</p>
               </div>
             )}
           </div>
@@ -776,7 +871,8 @@ export const AdminLanView: React.FC<AdminLanViewProps> = ({
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: STANDARDS (MULTIPLE CUSTOM STANDARD SETS) */}
       {subTab === 'standards' && (

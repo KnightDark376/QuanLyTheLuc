@@ -166,8 +166,9 @@ export interface BootstrapSnapshot {
 }
 
 export interface SyncEventMessage {
-  type: 'sync:refresh' | 'presence:update' | 'ping';
+  type: 'sync:refresh' | 'presence:update' | 'ping' | 'pong';
   entity?: string;
+  actorId?: string;
   actorName?: string;
   summary?: string;
   timestamp: string;

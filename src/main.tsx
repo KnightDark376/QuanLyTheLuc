@@ -4,12 +4,15 @@ import App from './App.tsx';
 import './index.css';
 
 if (typeof window !== 'undefined') {
-  const isLoopback =
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    window.location.hostname === '[::1]';
+  const host = window.location.hostname;
+  const shouldDisableSw =
+    import.meta.env.DEV ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host.startsWith('ais-dev-');
 
-  if (isLoopback) {
+  if (shouldDisableSw) {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistrations()

@@ -42,6 +42,7 @@
 - Chọn **Đợt kiểm tra** là hệ thống tự động áp dụng đúng **Bộ tiêu chuẩn** đã cấu hình từ lịch kiểm tra (hiển thị rõ bộ tiêu chuẩn đang dùng).
 - Hỗ trợ lọc linh hoạt theo **Đại đội**, **Trung đội**, **Học viên / Quân nhân cụ thể** và **Nhóm tiêu chuẩn** (5 nhóm / 12 nội dung).
 - Tự động nhận diện linh hoạt định dạng nhập liệu (giây `13.4` / `13"4`, phút:giây `12:45` / `12'45"`, số lần, mét, Đạt/Không đạt), tính trước xếp loại từng môn và xếp loại chung tức thì.
+- **Hai chế độ nhập điểm thích ứng thiết bị (`Thẻ quân nhân` | `Bảng tổng hợp`):** Trên điện thoại iPhone/máy tính bảng, tự động hiển thị chế độ **Thẻ chấm điểm gọn theo từng quân nhân** tối ưu thao tác một tay ngoài thao trường (ô nhập cỡ chữ `16px` chống tự phóng to trên iOS Safari, nút chạm `≥ 44px`, thanh chuyển nhanh **Trước / Tiếp theo**, nút chọn 1 chạm **Đạt / Chưa đạt** và thanh lưu cố định ở vùng ngón cái); trên máy tính giữ nguyên bảng ma trận đầy đủ.
 - Hỗ trợ đánh dấu **Miễn** riêng từng môn (tự động đồng bộ từ Sổ sức khỏe), lưu hàng loạt theo giao dịch SQLite (Transaction) và đồng bộ tức thời qua LAN.
 
 ### 2.4. Phân hệ Lịch kiểm tra
@@ -63,7 +64,7 @@
 - **In biên bản khổ A4 ngang:** Có đầy đủ Quốc hiệu, Tiêu ngữ, Tên đơn vị và phần chữ ký xác nhận của Cán bộ huấn luyện & Chỉ huy đơn vị.
 
 ### 2.7. Phân hệ Cài đặt & Sao lưu
-- **Mạng LAN & Desktop App:** Tự động hiển thị địa chỉ IP nội bộ (`http://192.168.x.x:3000`), danh sách máy trạm đang kết nối trực tiếp qua WebSocket và dung lượng tệp CSDL SQLite.
+- **Mạng LAN, Mã QR ngoại tuyến & Desktop App:** Tự động ưu tiên hiển thị đúng địa chỉ IP Wi-Fi thực của máy Windows (`192.168.x.x` / `10.x.x.x`, lọc bỏ địa chỉ card ảo và `169.254.x.x`), tích hợp **mã QR SVG tạo 100% ngoại tuyến** để quét nhanh bằng Camera iPhone/iPad, danh sách thiết bị đang kết nối trực tiếp qua WebSocket và dung lượng tệp CSDL SQLite.
 - **Quản lý Bộ tiêu chuẩn & Nội dung kiểm tra:** Tích hợp sẵn **4 bộ tiêu chuẩn** (*Học viên sĩ quan*, *Chiến sĩ nghĩa vụ*, *Sĩ quan & QNCN dưới 36 tuổi*, *Sĩ quan & QNCN từ 36–45 tuổi*) cùng **12 nội dung thuộc 5 nhóm tiêu chuẩn**. Chỉ huy có thể tạo/nhân bản/xóa bộ tiêu chuẩn, thêm nội dung mới hoặc điều chỉnh mốc Giỏi/Khá/Đạt (hệ thống tự động tính lại toàn bộ kết quả liên quan).
 - **Cơ cấu đơn vị & Phân quyền tài khoản:** Quản lý Đại đội/Trung đội; cấp phát và thu hồi tài khoản theo 3 vai trò (**Chỉ huy**, **Cán bộ huấn luyện**, **Người xem**).
 - **Sao lưu & Khôi phục JSON + Nạp dữ liệu mẫu:** Xuất toàn bộ dữ liệu ra tệp `.json` dự phòng và khôi phục sang máy chủ mới chỉ với một thao tác.
@@ -72,6 +73,12 @@
 - **Chuyển đổi chế độ Sáng / Tối ngay trên thanh tiêu đề:** Nút chuyển dạng thanh chọn **`Sáng | Tối`** được bố trí gọn gàng ngay bên dưới khối **Địa chỉ & Số điện thoại** ở góc trên bên phải (và nút rút gọn trên màn hình máy tính bảng/điện thoại).
 - **Chế độ Tối (Dark Mode) tối ưu ban đêm:** Chuyển toàn bộ giao diện, bảng điểm, biểu mẫu, hộp thoại và hệ thống biểu đồ Recharts sang nền tối độ tương phản cao (`#111318` / `#1B1F27`) kết hợp đỏ quân kỳ trầm và điểm nhấn vàng đồng; tự động ghi nhớ lựa chọn theo từng máy (`localStorage`) không bị nháy sáng khi tải lại trang.
 - **Bảo toàn bản in A4:** Khi bấm **In biên bản A4**, hệ thống tự động tách riêng kiểu in nền trắng chữ đen bất kể người dùng đang bật chế độ Sáng hay Tối.
+
+### 2.9. Tối ưu toàn diện cho iPhone (iOS Safari) & Độ bền đồng bộ Wi-Fi LAN
+- **Kết nối iPhone trong 5 giây qua Mã QR ngoại tuyến:** Không cần gõ địa chỉ IP thủ công; hỗ trợ hướng dẫn ghim trực tiếp lên **Màn hình chính iPhone** (chế độ toàn màn hình tương thích Dynamic Island / vùng an toàn `viewport-fit=cover`).
+- **Duy trì phiên đăng nhập khi khóa màn hình:** Lưu phiên đăng nhập bền vững và tự xác thực lại qua `/api/auth/me` khi Safari tải lại trang sau khi khóa máy ngoài thao trường.
+- **Đồng bộ LAN chống treo & tự phục hồi khi mở khóa iPhone:** Bổ sung nhịp tim WebSocket **Ping/Pong mỗi 25 giây** phía máy chủ để tự dọn thiết bị ngủ/mất sóng; phía iPhone tự động kiểm tra kết nối, nối lại WebSocket và tải ngay dữ liệu mới nhất (`Cache-Control: no-store`) khi quay lại ứng dụng (`visibilitychange` / `pageshow` / `online`).
+- **Tối ưu hiển thị màn hình nhỏ (`375px–430px`):** Thanh tiêu đề tự co gọn không tràn ngang, menu di động tích hợp trực tiếp chỉ báo trạng thái **Đồng bộ LAN** và cơ chế sao chép địa chỉ dự phòng tương thích HTTP LAN trên iOS.
 
 ---
 

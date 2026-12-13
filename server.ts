@@ -127,17 +127,52 @@ function requireRoles(...roles: UserRole[]) {
   };
 }
 
+function isVirtualAdapterName(name: string): boolean {
+  return /(vethernet|wsl|docker|virtualbox|vmware|hyper-v|loopback|tailscale|zerotier|hamachi|tun|tap|br-|veth)/i.test(
+    name
+  );
+}
+
+function isWifiOrPrimaryAdapterName(name: string): boolean {
+  return /(wi-fi|wifi|wlan|wireless|airport|en0|wlp)/i.test(name);
+}
+
+function scoreLanCandidate(name: string, address: string): number {
+  const virtual = isVirtualAdapterName(name);
+  const wifi = isWifiOrPrimaryAdapterName(name);
+  const is192 = address.startsWith('192.168.');
+  const is10 = address.startsWith('10.');
+  const is172 = /^172\.(1[6-9]|2\d|3[0-1])\./.test(address);
+
+  let score = 50;
+  if (wifi) score -= 25;
+  if (is192) score -= 20;
+  else if (is10) score -= 12;
+  else if (is172) score -= 4;
+  if (virtual) score += 60;
+  return score;
+}
+
 function getLocalLanUrls(): string[] {
   const nets = os.networkInterfaces();
-  const urls: string[] = [];
+  const candidates: Array<{url: string; score: number}> = [];
+  const seen = new Set<string>();
+
   for (const name of Object.keys(nets)) {
     const entries = nets[name] || [];
     for (const net of entries) {
-      if (net.family === 'IPv4' && !net.internal) {
-        urls.push(`http://${net.address}:${PORT}`);
-      }
+      if (net.family !== 'IPv4' || net.internal) continue;
+      // Skip APIPA link-local addresses (169.254.x.x) which are unreachable over Wi-Fi
+      if (net.address.startsWith('169.254.')) continue;
+      const url = `http://${net.address}:${PORT}`;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      candidates.push({url, score: scoreLanCandidate(name, net.address)});
     }
   }
+
+  candidates.sort((a, b) => a.score - b.score || a.url.localeCompare(b.url));
+  const urls = candidates.map((c) => c.url);
   if (urls.length === 0) {
     urls.push(`http://localhost:${PORT}`);
   }
@@ -154,6 +189,7 @@ interface TrackedWsClient {
   ws: WebSocket;
   info: ConnectedClientInfo | null;
   ip: string;
+  isAlive: boolean;
 }
 
 const wsClients = new Set<TrackedWsClient>();
@@ -185,6 +221,35 @@ function broadcastPresence(): void {
   });
 }
 
+// 25s WebSocket Heartbeat to automatically prune sleeping/disconnected mobile clients (iOS Safari background sleep)
+const wsHeartbeatTimer = setInterval(() => {
+  let pruned = false;
+  for (const client of wsClients) {
+    if (!client.isAlive) {
+      wsClients.delete(client);
+      try {
+        client.ws.terminate();
+      } catch {
+        // Ignore already-closed sockets
+      }
+      if (client.info) pruned = true;
+      continue;
+    }
+    client.isAlive = false;
+    try {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.ping();
+      }
+    } catch {
+      // Next cycle will clean up if broken
+    }
+  }
+  if (pruned) {
+    broadcastPresence();
+  }
+}, 25_000);
+wsHeartbeatTimer.unref();
+
 server.on('upgrade', (request, socket, head) => {
   const url = request.url || '';
   if (url === '/ws' || url.startsWith('/ws?')) {
@@ -196,12 +261,23 @@ server.on('upgrade', (request, socket, head) => {
 
 wss.on('connection', (ws, req) => {
   const rawIp = (req.socket.remoteAddress || '127.0.0.1').replace(/^::ffff:/, '');
-  const tracked: TrackedWsClient = {ws, info: null, ip: rawIp};
+  const tracked: TrackedWsClient = {ws, info: null, ip: rawIp, isAlive: true};
   wsClients.add(tracked);
 
+  ws.on('pong', () => {
+    tracked.isAlive = true;
+  });
+
   ws.on('message', (data) => {
+    tracked.isAlive = true;
     try {
       const msg = JSON.parse(data.toString()) as {type?: string; token?: string};
+      if (msg.type === 'ping') {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({type: 'pong', timestamp: new Date().toISOString()}));
+        }
+        return;
+      }
       if (msg.type === 'auth' && typeof msg.token === 'string') {
         const user = resolveUserFromToken(msg.token);
         if (!user) {
@@ -223,8 +299,19 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
+    const hadInfo = Boolean(tracked.info);
     wsClients.delete(tracked);
-    broadcastPresence();
+    if (hadInfo) {
+      broadcastPresence();
+    }
+  });
+
+  ws.on('error', () => {
+    const hadInfo = Boolean(tracked.info);
+    wsClients.delete(tracked);
+    if (hadInfo) {
+      broadcastPresence();
+    }
   });
 });
 
@@ -333,17 +420,20 @@ app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
 });
 
 app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.json({user: req.user});
 });
 
 // ==================== BOOTSTRAP & LAN INFO ====================
 
 app.get('/api/bootstrap', requireAuth, (req: AuthedRequest, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const includeUsers = req.user?.role === 'commander';
   res.json(getBootstrapSnapshot(includeUsers));
 });
 
 app.get('/api/lan-info', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   let dbSizeBytes = 0;
   try {
     dbSizeBytes = fs.statSync(DB_PATH).size;
@@ -815,6 +905,7 @@ app.post('/api/results/batch', requireAuth, requireRoles('commander', 'officer')
   broadcastEvent({
     type: 'sync:refresh',
     entity: 'results',
+    actorId: req.user!.id,
     actorName: actorLabel,
     summary: `Cập nhật ${savedCount} kết quả kiểm tra thể lực`,
     timestamp: now,
@@ -882,6 +973,7 @@ app.post('/api/health-logs', requireAuth, requireRoles('commander', 'officer'), 
   broadcastEvent({
     type: 'sync:refresh',
     entity: 'health',
+    actorId: req.user!.id,
     actorName: actorLabel,
     summary: `Cập nhật sức khỏe cho ${soldier.full_name}`,
     timestamp: now,
@@ -1479,9 +1571,15 @@ app.get('/api/release/download/:filename', (req, res) => {
     return;
   }
 
+  const meta = readReleaseMeta();
+  const downloadAsName =
+    filename === 'QuanLyTheLuc-TSQCB.exe' && meta?.downloadExeFileName
+      ? meta.downloadExeFileName
+      : filename;
+
   // Stream with Transfer-Encoding: chunked (no Content-Length) to bypass 32 MiB HTTP/1.1 proxy buffers
   res.setHeader('Content-Type', 'application/octet-stream');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${downloadAsName}"`);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Accel-Buffering', 'no');
   const stream = fs.createReadStream(fullPath, {highWaterMark: 64 * 1024});
@@ -1496,8 +1594,27 @@ app.get('/api/release/download/:filename', (req, res) => {
 
 export {app, server, PORT, getLocalLanUrls};
 
+const DEV_CACHE_KILLER_SW = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch (_) {}
+    await self.clients.claim();
+    try { await self.registration.unregister(); } catch (_) {}
+  })());
+});
+self.addEventListener('fetch', () => {});
+`;
+
 async function startServer(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {
+    app.get(['/dev-sw.js', '/sw.js'], (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.send(DEV_CACHE_KILLER_SW);
+    });
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {

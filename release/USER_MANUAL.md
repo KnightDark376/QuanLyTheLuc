@@ -27,11 +27,15 @@ Khi chạy phần mềm lần đầu tiên trên cơ sở dữ liệu mới, mà
 3. Tích chọn **Khởi tạo sẵn dữ liệu mẫu** nếu muốn nạp sẵn bộ dữ liệu Tiểu đoàn 1 (3 Đại đội, 6 Trung đội, 24 quân nhân, 5 đợt kiểm tra đã chấm điểm và 1 đợt sắp diễn ra) để dùng thử ngay; hoặc bỏ chọn để bắt đầu từ dữ liệu trắng.
 4. Bấm **Hoàn tất thiết lập và vào hệ thống**. Từ các lần mở sau, hệ thống sẽ yêu cầu đăng nhập bình thường.
 
-### 1.3. Chia sẻ trong mạng LAN / Wi-Fi & Cài dạng Desktop App
-- **Trên máy chủ:** Vào mục **Cài đặt & Sao lưu → Mạng LAN & Desktop App** để xem địa chỉ IP LAN (ví dụ `http://192.168.1.25:3000`) và danh sách các máy đang kết nối trực tiếp.
-- **Trên máy trạm (PC, Laptop, Máy tính bảng, Điện thoại chung Wi-Fi/LAN):** Mở trình duyệt Edge, Chrome hoặc Safari, gõ đúng địa chỉ IP ở trên rồi đăng nhập bằng tài khoản do Chỉ huy cấp.
-- **Cài Desktop App (PWA):** Khi trình duyệt hỗ trợ, bấm nút **Cài Desktop App** trên thanh tiêu đề để ghim ứng dụng thành cửa sổ độc lập ngoài màn hình.
-- **Đồng bộ thời gian thực:** Mọi thao tác lưu điểm, cập nhật hồ sơ, tạo lịch thi hoặc ghi nhận sức khỏe từ bất kỳ máy nào sẽ tự động đồng bộ ngay tới tất cả các máy khác thông qua kênh WebSocket nội bộ (hiển thị trạng thái **Đồng bộ LAN** ở góc dưới bên trái).
+### 1.3. Chia sẻ trong mạng LAN / Wi-Fi, Kết nối iPhone bằng Mã QR & Cài Desktop App
+- **Trên máy chủ Windows:** Vào mục **Cài đặt & Sao lưu → Mạng LAN & Desktop App** để xem địa chỉ IP Wi-Fi chính (ví dụ `http://192.168.1.25:3000`), **mã QR ngoại tuyến** và danh sách các máy đang kết nối trực tiếp.
+- **Kết nối nhanh trên iPhone / iPad cùng Wi-Fi:**
+  1. Đảm bảo iPhone và máy chủ Windows đang kết nối chung một bộ phát Wi-Fi nội bộ.
+  2. Mở ứng dụng **Camera** trên iPhone, hướng vào **Mã QR** hiển thị trên màn hình máy chủ rồi chạm vào đường dẫn màu vàng để mở thẳng bằng **Safari** (không cần gõ tay địa chỉ IP, hoạt động 100% không cần Internet).
+  3. **Ghim ra Màn hình chính (khuyên dùng ngoài thao trường):** Trên Safari bấm nút **Chia sẻ (Share)** ở cạnh dưới → chọn **Thêm vào Màn hình chính (Add to Home Screen)** → bấm **Thêm**. Từ lần sau chỉ cần chạm biểu tượng **Quân Lực** ngoài màn hình để mở toàn màn hình như ứng dụng cài sẵn.
+  4. **Giữ phiên đăng nhập khi khóa màn hình:** Sau khi đăng nhập trên iPhone, phiên làm việc được lưu bền vững (trong 12 giờ hoạt động của máy chủ); khi khóa máy hoặc chuyển ứng dụng rồi quay lại, hệ thống tự động khôi phục phiên và kéo ngay dữ liệu mới nhất.
+- **Trên máy tính trạm (PC / Laptop chung LAN/Wi-Fi):** Mở trình duyệt Edge hoặc Chrome, gõ đúng địa chỉ IP ở trên rồi đăng nhập bằng tài khoản do Chỉ huy cấp; có thể bấm nút **Cài Desktop App** trên thanh tiêu đề để ghim thành cửa sổ độc lập.
+- **Đồng bộ thời gian thực:** Mọi thao tác lưu điểm, cập nhật hồ sơ, tạo lịch thi hoặc ghi nhận sức khỏe từ bất kỳ máy nào sẽ tự động đồng bộ ngay tới tất cả các máy khác thông qua kênh WebSocket nội bộ có nhịp tim kiểm tra kết nối định kỳ (hiển thị trạng thái **Đồng bộ LAN** ở góc dưới menu trái trên cả máy tính lẫn điện thoại).
 
 ---
 
@@ -147,15 +151,16 @@ Hệ thống tích hợp sẵn **4 Bộ tiêu chuẩn** (*Tiêu chuẩn cho Họ
    - **Thẻ Nhận xét tổng hợp & Bộ tiêu chuẩn đối chiếu:** Tự động tổng hợp xu hướng tiến bộ chung (Tiến bộ / Ổn định / Giảm sút) qua các đợt kiểm tra. Có thể chọn **Bộ tiêu chuẩn đối chiếu** để đổi 3 đường mốc `G / K / Đ` hiển thị trên toàn bộ biểu đồ.
    - **Biểu đồ tiến bộ từng môn (12 nội dung):** Mỗi biểu đồ đường thể hiện diễn biến thành tích qua các đợt kiểm tra cùng **3 đường mốc Giỏi (G) – Khá (K) – Đạt (Đ)** và đường nét đứt **TB toàn đơn vị**. Ngay dưới mỗi biểu đồ là phần **Nhận xét tự động** (phân tích biến động cụ thể so với đợt trước & mặt bằng đơn vị) và **Biện pháp đề xuất** (giáo án rèn luyện bổ trợ sát với từng môn).
 
-### 4.3. Phân hệ Nhập điểm nhanh
+### 4.3. Phân hệ Nhập điểm nhanh *(Tối ưu cả Máy tính lẫn iPhone ngoài thao trường)*
 1. **Chọn ngữ cảnh chấm điểm:**
    - Chọn **Đợt kiểm tra** (hệ thống tự động lấy và hiển thị **Bộ tiêu chuẩn** đang áp dụng của đợt đó — không cần chọn lại).
-   - Lọc theo **Đại đội**, **Trung đội**, **Quân nhân / Học viên cụ thể** (khi chấm bổ sung cho 1 người) và **Nhóm tiêu chuẩn** (tất cả hoặc từng nhóm trong 5 nhóm để bảng gọn dễ nhập).
-2. **Nhập thành tích:**
-   - Gõ trực tiếp thành tích vào từng ô theo quy ước mục 3.4 (ví dụ `13.4` cho Chạy 100m, `12:40` cho Chạy 3000m, `20` cho Xà đơn, `85` cho Bơi).
-   - Ngay khi gõ, ô tự động hiển thị nhãn dự kiến **Giỏi / Khá / Đạt / Chưa đạt** và cập nhật cột **Xếp loại chung** bên phải.
-   - Bấm nút **Miễn** nhỏ trong ô nếu quân nhân được miễn riêng môn đó trong đợt này (những môn đã đánh dấu miễn trong Sổ sức khỏe sẽ tự động bật sẵn trạng thái Miễn).
-3. **Lưu bảng điểm:** Bấm **Lưu bảng điểm** (chỉ các ô có thay đổi hoặc mới nhập sẽ được gửi lưu theo lô). Kết quả lập tức ghi vào SQLite và đồng bộ tức thời sang máy Chỉ huy và các máy trạm khác.
+   - Lọc theo **Đại đội**, **Trung đội**, **Quân nhân / Học viên cụ thể** (khi chấm bổ sung cho 1 người) và **Nhóm tiêu chuẩn** (tất cả hoặc từng nhóm trong 5 nhóm để gọn dễ nhập).
+   - Chọn chế độ hiển thị **`Thẻ quân nhân`** (mặc định trên điện thoại iPhone/máy tính bảng) hoặc **`Bảng tổng hợp`** (mặc định trên máy tính để đối chiếu ngang toàn Đại đội).
+2. **Nhập thành tích trên máy tính (Bảng tổng hợp) hoặc trên iPhone (Thẻ quân nhân):**
+   - **Trên iPhone ngoài thao trường (`Thẻ quân nhân`):** Chạm vào thẻ quân nhân cần chấm hoặc dùng thanh **Trước / Tiếp theo** ở đầu danh sách để chuyển lần lượt từng người đang xếp hàng kiểm tra. Các ô nhập cỡ chữ lớn chống tự phóng to trên Safari, tự mở bàn phím số phù hợp (`decimal` cho Giây/Mét, `numeric` cho Lần); riêng môn Đạt/Không đạt bấm trực tiếp 1 chạm nút **Đạt** hoặc **Chưa đạt**.
+   - **Quy ước nhập liệu:** Gõ thành tích theo mục 3.4 (ví dụ `13.4` cho Chạy 100m, `12:40` cho Chạy 3000m, `20` cho Xà đơn, `85` cho Bơi). Ngay khi gõ, hệ thống tự động hiển thị nhãn dự kiến **Giỏi / Khá / Đạt / Chưa đạt** và cập nhật **Xếp loại chung** tức thì.
+   - Bấm nút **Miễn** ngay cạnh ô nhập nếu quân nhân được miễn riêng môn đó trong đợt này (những môn đã đánh dấu miễn trong Sổ sức khỏe sẽ tự động bật sẵn trạng thái Miễn).
+3. **Lưu bảng điểm:** Bấm **Lưu bảng điểm** (trên điện thoại thanh **Lưu bảng điểm** tự động nổi gọn ở cạnh dưới màn hình ngay vùng ngón cái khi có thay đổi chưa lưu). Kết quả lập tức ghi vào SQLite và đồng bộ tức thời sang máy Chỉ huy và các thiết bị khác.
 
 ### 4.4. Phân hệ Lịch kiểm tra
 1. **Tạo đợt kiểm tra mới:** Bấm **Tạo đợt kiểm tra**, điền Tên đợt, chọn **Loại đợt** (`Định kỳ`, `Tổng kiểm tra năm`, hoặc `Đột xuất`), chọn **Ngày tổ chức**, **Bộ tiêu chuẩn áp dụng**, Địa điểm, Phạm vi đơn vị và Trạng thái.
@@ -179,7 +184,7 @@ Hệ thống tích hợp sẵn **4 Bộ tiêu chuẩn** (*Tiêu chuẩn cho Họ
 5. **In biên bản A4 ngang:** Bấm **In biên bản**, chọn khổ giấy **A4 Landscape** trong hộp thoại in của trình duyệt để in biên bản chính thức có Quốc hiệu, Tiêu ngữ và phần ký duyệt.
 
 ### 4.7. Phân hệ Cài đặt & Sao lưu *(Chủ yếu dành cho Chỉ huy)*
-1. **Mạng LAN & Desktop App:** Xem địa chỉ IP LAN chia sẻ, cổng kết nối, kích thước CSDL và danh sách các thiết bị đang kết nối trực tiếp.
+1. **Mạng LAN, Mã QR & Desktop App:** Xem địa chỉ IP Wi-Fi chính (hệ thống tự sắp xếp ưu tiên dải Wi-Fi thực lên đầu), quét **mã QR ngoại tuyến** bằng Camera iPhone/iPad (bấm vào từng địa chỉ IP nếu muốn đổi mã QR tương ứng), xem hướng dẫn ghim lên Màn hình chính iOS, kích thước CSDL và danh sách các thiết bị đang kết nối trực tiếp.
 2. **Bộ tiêu chuẩn & Nội dung kiểm tra:**
    - Thêm mới (hoặc nhân bản từ bộ có sẵn), đổi tên, đặt mặc định hoặc xóa **Bộ tiêu chuẩn**.
    - Chỉnh sửa trực tiếp ngưỡng **Giỏi / Khá / Đạt** cho từng nội dung trong bộ tiêu chuẩn đang chọn; sau khi bấm **Lưu**, hệ thống tự động tính lại xếp loại cho toàn bộ các đợt đang áp dụng bộ tiêu chuẩn đó.
@@ -195,9 +200,9 @@ Hệ thống tích hợp sẵn **4 Bộ tiêu chuẩn** (*Tiêu chuẩn cho Họ
 
 ## PHẦN 5. XỬ LÝ SỰ CỐ THƯỜNG GẶP
 
-1. **Máy trạm trong mạng LAN không truy cập được địa chỉ IP:**
-   - Kiểm tra máy chủ và máy trạm đang kết nối cùng một mạng LAN/Wi-Fi (tắt tính năng *AP Isolation / Client Isolation* trên bộ phát Wi-Fi nếu có).
-   - Kiểm tra **Windows Defender Firewall** trên máy chủ đã cho phép `QuanLyTheLuc-TSQCB.exe` ở mạng **Private** (cổng TCP `3000`).
+1. **Máy trạm hoặc iPhone trong mạng LAN không truy cập được địa chỉ IP:**
+   - Kiểm tra máy chủ và iPhone đang kết nối cùng một mạng Wi-Fi/LAN (tắt tính năng *AP Isolation / Client Isolation* trên bộ phát Wi-Fi nếu có; trên iPhone vào *Cài đặt → Wi-Fi → (i)* kiểm tra không bật VPN và đã cấp quyền *Mạng cục bộ / Local Network* cho Safari).
+   - Kiểm tra **Windows Defender Firewall** trên máy chủ đã cho phép `QuanLyTheLuc-TSQCB.exe` ở mạng **Private** (cổng TCP `3000`). Nếu máy Windows có nhiều card mạng ảo (WSL/Docker/VirtualBox), kiểm tra địa chỉ có nhãn *(Wi-Fi chính)* trong mục *Cài đặt & Sao lưu → Mạng LAN*.
 2. **Quên mật khẩu tài khoản Cán bộ huấn luyện / Người xem:**
    - Chỉ huy đăng nhập vào mục **Cài đặt & Sao lưu → Tài khoản phân quyền**, xóa tài khoản cũ và cấp lại tài khoản mới.
 3. **Quên mật khẩu tài khoản Chỉ huy:**

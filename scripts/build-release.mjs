@@ -175,7 +175,9 @@ async function main() {
   execFileSync('npx', ['vite', 'build'], {cwd: ROOT, stdio: 'inherit'});
 
   console.log('[2/7] Indexing dist/ assets for embedding inside .exe...');
-  const distFiles = walkFiles(DIST_DIR);
+  const distFiles = walkFiles(DIST_DIR).filter(
+    (f) => f.key !== '/sw.js' && f.key !== '/registerSW.js' && !/^\/workbox-.*\.js$/i.test(f.key)
+  );
   const manifestPath = path.join(BUILD_DIR, 'asset-manifest.json');
   const assetKeys = distFiles.map((f) => f.key);
   fs.writeFileSync(manifestPath, JSON.stringify(assetKeys), 'utf8');
@@ -186,7 +188,7 @@ async function main() {
   for (const f of distFiles) {
     seaAssets[f.key] = f.absPath;
   }
-  console.log(`      Indexed ${distFiles.length} frontend asset files.`);
+  console.log(`      Indexed ${distFiles.length} frontend asset files (SW cache scripts excluded).`);
 
   console.log('[3/7] Bundling standalone backend into single CJS bundle (esbuild)...');
   const bundlePath = path.join(BUILD_DIR, 'quanluc-standalone.cjs');
@@ -263,7 +265,7 @@ async function main() {
   console.log('[7/7] Finalizing PE32+ CheckSum & verifying executable integrity...');
   const {size, sha256} = finalizeAndVerifyPe(FINAL_EXE_PATH);
 
-  // Verify the embedded SEA payload contains this exact buildId & latest frontend bundle
+  // Verify the embedded SEA payload contains this exact buildId, latest frontend bundle, and current UI features
   const exeBuf = fs.readFileSync(FINAL_EXE_PATH);
   const indexHtmlContent = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
   const mainJsMatch = indexHtmlContent.match(/\/assets\/index-[^"]+\.js/);
@@ -272,6 +274,17 @@ async function main() {
   }
   if (mainJsMatch && !exeBuf.includes(Buffer.from(mainJsMatch[0], 'utf8'))) {
     throw new Error(`Embedded payload missing latest bundle ${mainJsMatch[0]}`);
+  }
+  const requiredUiMarkers = [
+    'TRƯỜNG SĨ QUAN CÔNG BINH',
+    'Chế độ hiển thị Sáng / Tối',
+    'Thẻ quân nhân',
+    'Quét bằng Camera iPhone',
+  ];
+  for (const marker of requiredUiMarkers) {
+    if (!exeBuf.includes(Buffer.from(marker, 'utf8'))) {
+      throw new Error(`Embedded payload missing expected latest UI marker: ${marker}`);
+    }
   }
   console.log(`      Verified embedded Build ID: ${buildId}`);
   if (mainJsMatch) {

@@ -1,5 +1,16 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {CheckCircle2, Save, Search, X} from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  LayoutList,
+  Save,
+  Search,
+  Table2,
+  X,
+} from 'lucide-react';
 import {api} from '../lib/api.ts';
 import {
   GRADE_LABELS,
@@ -57,6 +68,12 @@ function getSmartPlaceholder(ex: Exercise, std: FitnessStandard | undefined): st
   return '';
 }
 
+function getMobileInputMode(ex: Exercise): React.HTMLAttributes<HTMLInputElement>['inputMode'] {
+  if (ex.unit === 'lan') return 'numeric';
+  if (ex.unit === 'giay' || ex.unit === 'met') return 'decimal';
+  return 'text';
+}
+
 function formatInputInitialValue(rawValue: number, ex: Exercise): string {
   if (ex.unit === 'dat_khong_dat') return rawValue >= 1 ? '1' : '0';
   if (ex.unit === 'phut_giay') return formatStandardThreshold(rawValue, 'phut_giay');
@@ -107,6 +124,12 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
   const [soldierSearch, setSoldierSearch] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
 
+  // Auto-select compact per-soldier cards on phones/tablets (< 1024px), full matrix on desktop
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'cards' : 'table'
+  );
+  const [expandedSoldierId, setExpandedSoldierId] = useState<string | null>(null);
+
   // Draft map keyed by `${soldierId}::${exerciseId}`
   const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set());
@@ -134,7 +157,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
     return data.exercises.filter((e) => (e.category || 'Khác') === categoryFilter);
   }, [data.exercises, categoryFilter]);
 
-  // Grouped visible exercises by Tiêu chuẩn (preserves sort order for 2-row header)
+  // Grouped visible exercises by Tiêu chuẩn (preserves sort order for 2-row header & mobile card sections)
   const groupedVisibleExercises = useMemo(() => {
     const groups: Array<{category: string; exercises: Exercise[]}> = [];
     for (const ex of visibleExercises) {
@@ -173,6 +196,17 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
       return true;
     });
   }, [unitSoldiers, selectedSoldierId, soldierSearch]);
+
+  // Keep expandedSoldierId synced with visibleSoldiers when in cards mode
+  useEffect(() => {
+    if (visibleSoldiers.length === 0) {
+      setExpandedSoldierId(null);
+      return;
+    }
+    if (!expandedSoldierId || !visibleSoldiers.some((s) => s.id === expandedSoldierId)) {
+      setExpandedSoldierId(visibleSoldiers[0].id);
+    }
+  }, [visibleSoldiers, expandedSoldierId]);
 
   // Populate drafts whenever sessionId or underlying server results change (without overwriting active dirty edits)
   useEffect(() => {
@@ -258,6 +292,62 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
     }
   };
 
+  // Precompute live previews for visible soldiers so both mobile cards & desktop table stay identical
+  const soldierRows = useMemo(() => {
+    return visibleSoldiers.map((soldier) => {
+      const ageGroup = getAgeGroup(soldier.birthYear);
+      const canEditSoldier =
+        canEdit &&
+        (currentUser.role === 'commander' ||
+          !currentUser.companyId ||
+          currentUser.companyId === soldier.companyId);
+
+      const previewResults: TestResult[] = data.exercises.map((ex) => {
+        const key = `${soldier.id}::${ex.id}`;
+        const cell = drafts[key] || {value: '', isExempt: false};
+        const raw = cell.isExempt
+          ? null
+          : parseMeasurementInput(cell.value, ex.unit, ex.unitLabel);
+        const std = findStandard(data.standards, ex.id, activeStandardSetId);
+        const grade = evaluateExerciseGrade(raw, ex, std, cell.isExempt, ageGroup);
+        return {
+          id: key,
+          sessionId,
+          soldierId: soldier.id,
+          exerciseId: ex.id,
+          rawValue: raw,
+          displayValue: cell.isExempt ? 'Miễn' : formatMeasurementValue(raw, ex.unit),
+          grade,
+          isExempt: cell.isExempt,
+          note: '',
+          recordedBy: '',
+          updatedAt: '',
+        };
+      });
+
+      const previewMap = new Map(previewResults.map((r) => [r.exerciseId, r]));
+      const overall = evaluateOverallSoldierGrade(soldier, previewResults, data.exercises);
+
+      let soldierDirtyCount = 0;
+      for (const ex of data.exercises) {
+        if (dirtyKeys.has(`${soldier.id}::${ex.id}`)) soldierDirtyCount++;
+      }
+
+      return {soldier, canEditSoldier, previewMap, overall, soldierDirtyCount};
+    });
+  }, [
+    visibleSoldiers,
+    canEdit,
+    currentUser.role,
+    currentUser.companyId,
+    data.exercises,
+    data.standards,
+    drafts,
+    activeStandardSetId,
+    sessionId,
+    dirtyKeys,
+  ]);
+
   if (data.sessions.length === 0) {
     return (
       <div className="bg-white border border-[#DDD0B1] rounded-lg p-10 text-center text-sm text-[#6B4E3D]">
@@ -266,47 +356,83 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
     );
   }
 
+  const expandedIndex = soldierRows.findIndex((row) => row.soldier.id === expandedSoldierId);
+
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${canEdit && dirtyKeys.size > 0 ? 'pb-20 lg:pb-0' : ''}`}>
       {/* Top Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold text-[#3A1B12]">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-[#3A1B12]">
             Nhập điểm nhanh & Tự động xếp loại theo tiêu chuẩn
           </h2>
-          <p className="text-xs text-[#6B4E3D] mt-0.5">
-            Phút:giây nhập dạng <span className="font-mono">12&apos;30</span> hoặc <span className="font-mono">12:30</span> · Giây nhập <span className="font-mono">13&quot;3</span> hoặc <span className="font-mono">13.3</span> · Mét nhập <span className="font-mono">4,70</span> hoặc <span className="font-mono">4.7</span>
+          <p className="text-xs text-[#6B4E3D] mt-0.5 leading-relaxed">
+            Phút:giây nhập <span className="font-mono">12&apos;30</span> hoặc <span className="font-mono">12:30</span> · Giây nhập <span className="font-mono">13&quot;3</span> hoặc <span className="font-mono">13.3</span> · Mét nhập <span className="font-mono">4,70</span> hoặc <span className="font-mono">4.7</span>
           </p>
         </div>
 
-        {canEdit && (
-          <div className="flex items-center gap-3">
-            {dirtyKeys.size > 0 && (
-              <span className="text-xs font-medium text-[#9A6700] tabular-nums whitespace-nowrap">
-                {dirtyKeys.size} ô chưa lưu
-              </span>
-            )}
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+          {/* View Mode Toggle: Thẻ chấm điểm (iPhone) vs Bảng tổng hợp (Desktop) */}
+          <div
+            className="inline-flex items-center p-0.5 bg-[#E9DEC0] border border-[#DDD0B1] rounded-lg"
+            role="group"
+            aria-label="Kiểu hiển thị bảng điểm"
+          >
             <button
-              onClick={handleSaveBatch}
-              disabled={saving || dirtyKeys.size === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-45 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                viewMode === 'cards'
+                  ? 'bg-white text-[#3A1B12] shadow-xs'
+                  : 'text-[#6B4E3D] hover:text-[#3A1B12]'
+              }`}
             >
-              <Save className="w-4 h-4" />
-              {saving ? 'Đang lưu & đồng bộ...' : 'Lưu bảng điểm'}
+              <LayoutList className="w-3.5 h-3.5" />
+              <span>Thẻ quân nhân</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-white text-[#3A1B12] shadow-xs'
+                  : 'text-[#6B4E3D] hover:text-[#3A1B12]'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              <span>Bảng tổng hợp</span>
             </button>
           </div>
-        )}
+
+          {canEdit && (
+            <div className="hidden lg:flex items-center gap-3">
+              {dirtyKeys.size > 0 && (
+                <span className="text-xs font-medium text-[#9A6700] tabular-nums whitespace-nowrap">
+                  {dirtyKeys.size} ô chưa lưu
+                </span>
+              )}
+              <button
+                onClick={handleSaveBatch}
+                disabled={saving || dirtyKeys.size === 0}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-45 text-white text-sm font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? 'Đang lưu & đồng bộ...' : 'Lưu bảng điểm'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Filters & Active Standard Set Info */}
-      <div className="bg-white border border-[#DDD0B1] rounded-lg p-4 space-y-3">
+      {/* Filters & Active Standard Set Info (16px inputs on mobile to prevent iOS Safari auto-zoom) */}
+      <div className="bg-white border border-[#DDD0B1] rounded-lg p-3.5 sm:p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <div>
             <label className="block text-[11px] font-semibold text-[#6B4E3D] mb-1">Đợt kiểm tra</label>
             <select
               value={sessionId}
               onChange={(e) => handleSessionChange(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-1.5 text-base sm:text-sm bg-white border border-[#DDD0B1] rounded-md focus:outline-none focus:border-[#7C1D1B]"
             >
               {data.sessions.map((s) => {
                 const pInfo = periodicOrdinals.get(s.id);
@@ -330,7 +456,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                 setSelectedSoldierId('all');
               }}
               disabled={currentUser.role === 'officer' && Boolean(currentUser.companyId)}
-              className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-1.5 text-base sm:text-sm bg-white border border-[#DDD0B1] rounded-md focus:outline-none focus:border-[#7C1D1B]"
             >
               <option value="all">Toàn đơn vị</option>
               {companies.map((c) => (
@@ -349,7 +475,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                 setPlatoonId(e.target.value);
                 setSelectedSoldierId('all');
               }}
-              className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-1.5 text-base sm:text-sm bg-white border border-[#DDD0B1] rounded-md focus:outline-none focus:border-[#7C1D1B]"
             >
               <option value="all">Tất cả Trung đội</option>
               {visiblePlatoons.map((p) => (
@@ -367,7 +493,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
             <select
               value={selectedSoldierId}
               onChange={(e) => setSelectedSoldierId(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm bg-white border border-[#DDD0B1] rounded focus:outline-none focus:border-[#7C1D1B]"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-1.5 text-base sm:text-sm bg-white border border-[#DDD0B1] rounded-md focus:outline-none focus:border-[#7C1D1B]"
             >
               <option value="all">Tất cả học viên ({unitSoldiers.length})</option>
               {unitSoldiers.map((s) => (
@@ -379,7 +505,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
           </div>
         </div>
 
-        {/* Active Standard Set Banner (Read-only from selected session) + Quick Student Search */}
+        {/* Active Standard Set Banner + Quick Student Search */}
         <div className="pt-2.5 border-t border-[#EDE4CE] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="text-xs text-[#6B4E3D]">
             <span>Bộ tiêu chuẩn áp dụng: </span>
@@ -388,23 +514,23 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
             </span>
           </div>
 
-          <div className="relative w-full md:w-64">
-            <Search className="w-3.5 h-3.5 text-[#6B4E3D] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#6B4E3D] absolute left-3 sm:left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={soldierSearch}
               onChange={(e) => setSoldierSearch(e.target.value)}
               placeholder="Tìm nhanh tên hoặc mã học viên..."
-              className="w-full pl-8 pr-7 py-1 text-xs bg-[#F4ECD8] border border-[#DDD0B1] rounded focus:outline-none focus:bg-white focus:border-[#7C1D1B]"
+              className="w-full min-h-[44px] sm:min-h-0 pl-9 sm:pl-8 pr-9 sm:pr-7 py-1.5 sm:py-1 text-base sm:text-xs bg-[#F4ECD8] border border-[#DDD0B1] rounded-md focus:outline-none focus:bg-white focus:border-[#7C1D1B]"
             />
             {soldierSearch && (
               <button
                 type="button"
                 onClick={() => setSoldierSearch('')}
-                className="p-0.5 text-[#6B4E3D] hover:text-[#3A1B12] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1 text-[#6B4E3D] hover:text-[#3A1B12] absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer"
                 aria-label="Xóa từ khóa"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             )}
           </div>
@@ -416,7 +542,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
-            className={`px-3 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
+            className={`min-h-[36px] sm:min-h-0 px-3 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
               categoryFilter === 'all'
                 ? 'bg-[#7C1D1B] text-white border-[#7C1D1B]'
                 : 'bg-[#FBF6E8] text-[#3A1B12] border-[#DDD0B1] hover:bg-[#F4ECD8]'
@@ -429,7 +555,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
               key={cat.name}
               type="button"
               onClick={() => setCategoryFilter(cat.name)}
-              className={`px-3 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
+              className={`min-h-[36px] sm:min-h-0 px-3 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
                 categoryFilter === cat.name
                   ? 'bg-[#7C1D1B] text-white border-[#7C1D1B]'
                   : 'bg-white text-[#3A1B12] border-[#DDD0B1] hover:bg-[#F4ECD8]'
@@ -441,129 +567,363 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
         </div>
       </div>
 
-      {/* Spreadsheet Matrix */}
-      <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              {/* Row 1: Tiêu chuẩn Group Headers */}
-              <tr className="bg-[#7C1D1B] text-white text-xs font-semibold">
-                <th
-                  rowSpan={2}
-                  className="py-2.5 px-3 sticky left-0 bg-[#7C1D1B] z-20 min-w-[200px] border-r border-white/20"
-                >
-                  Quân nhân
-                </th>
-                <th
-                  rowSpan={2}
-                  className="py-2.5 px-3 whitespace-nowrap min-w-[125px] border-r border-white/20"
-                >
-                  Đơn vị
-                </th>
-                {groupedVisibleExercises.map((grp, gIdx) => (
-                  <th
-                    key={grp.category}
-                    colSpan={grp.exercises.length}
-                    className={`py-2 px-3 text-center border-r border-white/25 whitespace-nowrap ${
-                      gIdx % 2 === 0 ? 'bg-[#5B1312]' : 'bg-[#7C1D1B]'
+      {/* MODE 1: COMPACT PER-SOLDIER FIELD SCORING CARDS (Optimized for iPhone / Outdoor Touch) */}
+      {viewMode === 'cards' ? (
+        <div className="space-y-3">
+          {soldierRows.length === 0 ? (
+            <div className="bg-white border border-[#DDD0B1] rounded-xl p-8 text-center text-sm text-[#6B4E3D]">
+              Không có quân nhân nào trong đơn vị đang chọn.
+            </div>
+          ) : (
+            <>
+              {/* Quick Prev / Next Soldier Bar for One-Handed Field Testing */}
+              {soldierRows.length > 1 && expandedIndex >= 0 && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-[#DDD0B1] rounded-xl">
+                  <button
+                    type="button"
+                    disabled={expandedIndex <= 0}
+                    onClick={() => setExpandedSoldierId(soldierRows[expandedIndex - 1].soldier.id)}
+                    className="min-h-[44px] px-3 inline-flex items-center gap-1 text-xs font-semibold text-[#3A1B12] bg-[#FBF6E8] border border-[#DDD0B1] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    Trước
+                  </button>
+                  <div className="text-center min-w-0 px-1">
+                    <div className="text-xs font-semibold text-[#3A1B12] truncate">
+                      {soldierRows[expandedIndex].soldier.fullName}
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-[#6B4E3D]">
+                      Quân nhân {expandedIndex + 1} / {soldierRows.length}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={expandedIndex >= soldierRows.length - 1}
+                    onClick={() => setExpandedSoldierId(soldierRows[expandedIndex + 1].soldier.id)}
+                    className="min-h-[44px] px-3 inline-flex items-center gap-1 text-xs font-semibold text-white bg-[#7C1D1B] hover:bg-[#5E1312] rounded-lg disabled:opacity-40 cursor-pointer"
+                  >
+                    Tiếp theo
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {soldierRows.map(({soldier, canEditSoldier, previewMap, overall, soldierDirtyCount}) => {
+                const isExpanded = expandedSoldierId === soldier.id;
+                return (
+                  <div
+                    key={soldier.id}
+                    className={`bg-white border rounded-xl overflow-hidden transition-colors ${
+                      isExpanded
+                        ? 'border-[#7C1D1B] shadow-xs'
+                        : 'border-[#DDD0B1]'
                     }`}
                   >
-                    {grp.category}
-                  </th>
-                ))}
-                <th
-                  rowSpan={2}
-                  className="py-2.5 px-3 text-center whitespace-nowrap min-w-[115px]"
-                >
-                  Xếp loại chung
-                </th>
-              </tr>
-
-              {/* Row 2: Individual Exercise + Live Giỏi/Khá/Đạt Thresholds */}
-              <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#3A1B12]">
-                {visibleExercises.map((ex) => {
-                  const std = findStandard(data.standards, ex.id, activeStandardSetId);
-                  return (
-                    <th
-                      key={ex.id}
-                      className="py-2 px-3 min-w-[162px] border-r border-[#E2D4B7] align-top"
+                    {/* Soldier Card Header Row (>= 60px touch target) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSoldierId((prev) => (prev === soldier.id ? null : soldier.id))
+                      }
+                      className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FBF7EC] cursor-pointer"
                     >
-                      <div className="flex items-baseline justify-between gap-1.5">
-                        <span className="text-[#3A1B12] font-semibold leading-snug">{ex.name}</span>
-                        <span className="text-[10px] font-normal text-[#7A5E4A] shrink-0">
-                          {getExerciseUnitLabel(ex)}
-                        </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-[#3A1B12] truncate">
+                            {soldier.fullName}
+                          </span>
+                          {soldierDirtyCount > 0 && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-[#D97706] shrink-0"
+                              title={`${soldierDirtyCount} ô chưa lưu`}
+                            />
+                          )}
+                        </div>
+                        <div className="text-xs text-[#6B4E3D] mt-0.5 truncate">
+                          <span className="font-mono">{soldier.code}</span> · {soldier.rank} ·{' '}
+                          {unitMap.get(soldier.companyId) || '—'}
+                          {soldier.platoonId ? ` / ${unitMap.get(soldier.platoonId)}` : ''}
+                        </div>
+                        {soldier.healthCategory === 'tam_mien' && (
+                          <div className="text-[11px] text-[#B91C1C] font-medium mt-0.5">
+                            {HEALTH_CATEGORY_LABELS[soldier.healthCategory]}
+                          </div>
+                        )}
                       </div>
-                      {std && ex.unit !== 'dat_khong_dat' ? (
-                        <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono tabular-nums font-normal">
-                          <span className="text-[#1F6B3B]" title="Mức Giỏi">
-                            G:{formatStandardThreshold(std.gioiThreshold, ex.unit)}
-                          </span>
-                          <span className="text-[#C9B37E]">·</span>
-                          <span className="text-[#1D5B8C]" title="Mức Khá">
-                            K:{formatStandardThreshold(std.khaThreshold, ex.unit)}
-                          </span>
-                          <span className="text-[#C9B37E]">·</span>
-                          <span className="text-[#9A6700]" title="Mức Đạt">
-                            Đ:{formatStandardThreshold(std.datThreshold, ex.unit)}
-                          </span>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="text-right">
+                          <div className={`text-xs ${GRADE_STYLE[overall.grade]}`}>
+                            {GRADE_LABELS[overall.grade]}
+                          </div>
+                          <div className="text-[11px] text-[#856A56] font-mono tabular-nums">
+                            {overall.completedCount}/{data.exercises.length} môn
+                          </div>
                         </div>
-                      ) : (
-                        <div className="mt-1 text-[10px] font-normal text-[#7A5E4A]">
-                          {ex.unit === 'dat_khong_dat' ? 'Đạt / Chưa đạt' : 'Chưa cấu hình mức chuẩn'}
-                        </div>
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EDE4CE] text-sm">
-              {visibleSoldiers.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={visibleExercises.length + 3}
-                    className="py-10 text-center text-sm text-[#6B4E3D]"
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4 text-[#6B4E3D]" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-[#6B4E3D]" />
+                        )}
+                      </div>
+                    </button>
+
+                    {/* Expanded Field Scoring Body */}
+                    {isExpanded && (
+                      <div className="border-t border-[#EDE4CE] divide-y divide-[#EDE4CE]">
+                        {groupedVisibleExercises.map((grp) => (
+                          <div key={grp.category} className="p-3.5 space-y-3">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-[#7C1D1B]">
+                              {grp.category}
+                            </div>
+
+                            <div className="space-y-3">
+                              {grp.exercises.map((ex) => {
+                                const key = `${soldier.id}::${ex.id}`;
+                                const cell = drafts[key] || {value: '', isExempt: false};
+                                const preview = previewMap.get(ex.id)!;
+                                const std = findStandard(data.standards, ex.id, activeStandardSetId);
+                                const isDirty = dirtyKeys.has(key);
+                                const hasHealthExemption =
+                                  soldier.healthCategory === 'tam_mien' ||
+                                  soldier.exemptExerciseIds.includes(ex.id);
+
+                                return (
+                                  <div
+                                    key={ex.id}
+                                    className={`p-3 rounded-lg border space-y-2 ${
+                                      isDirty
+                                        ? 'bg-[#FBF8EE] border-[#C9B37E]'
+                                        : 'bg-[#FFFDF8] border-[#EDE4CE]'
+                                    }`}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-[#3A1B12] leading-snug">
+                                          {ex.name}{' '}
+                                          <span className="text-xs font-normal text-[#7A5E4A]">
+                                            ({getExerciseUnitLabel(ex)})
+                                          </span>
+                                        </div>
+                                        {std && ex.unit !== 'dat_khong_dat' ? (
+                                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
+                                            <span className="text-[#1F6B3B]">
+                                              G:{formatStandardThreshold(std.gioiThreshold, ex.unit)}
+                                            </span>
+                                            <span className="text-[#1D5B8C]">
+                                              K:{formatStandardThreshold(std.khaThreshold, ex.unit)}
+                                            </span>
+                                            <span className="text-[#9A6700]">
+                                              Đ:{formatStandardThreshold(std.datThreshold, ex.unit)}
+                                            </span>
+                                          </div>
+                                        ) : null}
+                                      </div>
+
+                                      <span className={`text-xs shrink-0 ${GRADE_STYLE[preview.grade]}`}>
+                                        {GRADE_LABELS[preview.grade]}
+                                      </span>
+                                    </div>
+
+                                    {cell.isExempt ? (
+                                      <div className="flex items-center justify-between gap-2 pt-1">
+                                        <span className="text-xs font-medium text-[#9A6700]">
+                                          Miễn kiểm tra {hasHealthExemption ? '(Theo sổ y tế)' : ''}
+                                        </span>
+                                        {canEditSoldier && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateCell(soldier.id, ex.id, {isExempt: false})
+                                            }
+                                            className="min-h-[40px] px-3 text-xs font-medium text-[#3A1B12] bg-white border border-[#DDD0B1] rounded-lg cursor-pointer"
+                                          >
+                                            Mở chấm điểm
+                                          </button>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center gap-2">
+                                        {ex.unit === 'dat_khong_dat' ? (
+                                          <div className="flex-1 grid grid-cols-2 gap-2">
+                                            <button
+                                              type="button"
+                                              disabled={!canEditSoldier}
+                                              onClick={() =>
+                                                updateCell(soldier.id, ex.id, {
+                                                  value: cell.value === '1' ? '' : '1',
+                                                })
+                                              }
+                                              className={`min-h-[44px] rounded-lg border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                                cell.value === '1'
+                                                  ? 'bg-[#1F6B3B] text-white border-[#1F6B3B]'
+                                                  : 'bg-white text-[#3A1B12] border-[#DDD0B1]'
+                                              }`}
+                                            >
+                                              Đạt
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={!canEditSoldier}
+                                              onClick={() =>
+                                                updateCell(soldier.id, ex.id, {
+                                                  value: cell.value === '0' ? '' : '0',
+                                                })
+                                              }
+                                              className={`min-h-[44px] rounded-lg border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                                cell.value === '0'
+                                                  ? 'bg-[#B91C1C] text-white border-[#B91C1C]'
+                                                  : 'bg-white text-[#3A1B12] border-[#DDD0B1]'
+                                              }`}
+                                            >
+                                              Chưa đạt
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <input
+                                            type="text"
+                                            inputMode={getMobileInputMode(ex)}
+                                            enterKeyHint="next"
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            spellCheck={false}
+                                            value={cell.value}
+                                            disabled={!canEditSoldier}
+                                            onChange={(e) =>
+                                              updateCell(soldier.id, ex.id, {value: e.target.value})
+                                            }
+                                            placeholder={`VD: ${getSmartPlaceholder(ex, std)}`}
+                                            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 text-base font-mono tabular-nums border border-[#DDD0B1] rounded-lg bg-white focus:outline-none focus:border-[#7C1D1B] disabled:bg-[#F4ECD8]"
+                                          />
+                                        )}
+
+                                        {canEditSoldier && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateCell(soldier.id, ex.id, {
+                                                isExempt: true,
+                                                value: '',
+                                              })
+                                            }
+                                            className="min-h-[44px] px-3 text-xs font-medium text-[#6B4E3D] hover:text-[#9A6700] bg-[#FBF6E8] border border-[#DDD0B1] rounded-lg shrink-0 cursor-pointer"
+                                          >
+                                            Miễn
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          )}
+
+          {!canEdit && (
+            <div className="px-4 py-3 bg-[#F4ECD8] border border-[#DDD0B1] rounded-xl text-xs text-[#6B4E3D] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#7C1D1B] shrink-0" />
+              Tài khoản Người xem ở chế độ chỉ đọc. Liên hệ Chỉ huy hoặc Cán bộ huấn luyện để cập nhật điểm.
+            </div>
+          )}
+        </div>
+      ) : (
+        /* MODE 2: DESKTOP SPREADSHEET MATRIX */
+        <div className="bg-white border border-[#DDD0B1] rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                {/* Row 1: Tiêu chuẩn Group Headers */}
+                <tr className="bg-[#7C1D1B] text-white text-xs font-semibold">
+                  <th
+                    rowSpan={2}
+                    className="py-2.5 px-3 sticky left-0 bg-[#7C1D1B] z-20 min-w-[200px] border-r border-white/20"
                   >
-                    Không có quân nhân nào trong đơn vị đang chọn.
-                  </td>
+                    Quân nhân
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="py-2.5 px-3 whitespace-nowrap min-w-[125px] border-r border-white/20"
+                  >
+                    Đơn vị
+                  </th>
+                  {groupedVisibleExercises.map((grp, gIdx) => (
+                    <th
+                      key={grp.category}
+                      colSpan={grp.exercises.length}
+                      className={`py-2 px-3 text-center border-r border-white/25 whitespace-nowrap ${
+                        gIdx % 2 === 0 ? 'bg-[#5B1312]' : 'bg-[#7C1D1B]'
+                      }`}
+                    >
+                      {grp.category}
+                    </th>
+                  ))}
+                  <th
+                    rowSpan={2}
+                    className="py-2.5 px-3 text-center whitespace-nowrap min-w-[115px]"
+                  >
+                    Xếp loại chung
+                  </th>
                 </tr>
-              ) : (
-                visibleSoldiers.map((soldier) => {
-                  const ageGroup = getAgeGroup(soldier.birthYear);
-                  const canEditSoldier =
-                    canEdit &&
-                    (currentUser.role === 'commander' ||
-                      !currentUser.companyId ||
-                      currentUser.companyId === soldier.companyId);
 
-                  // Compute live preview results for ALL exercises of this soldier
-                  const previewResults: TestResult[] = data.exercises.map((ex) => {
-                    const key = `${soldier.id}::${ex.id}`;
-                    const cell = drafts[key] || {value: '', isExempt: false};
-                    const raw = cell.isExempt
-                      ? null
-                      : parseMeasurementInput(cell.value, ex.unit, ex.unitLabel);
+                {/* Row 2: Individual Exercise + Live Giỏi/Khá/Đạt Thresholds */}
+                <tr className="bg-[#F4ECD8] border-b border-[#DDD0B1] text-xs font-semibold text-[#3A1B12]">
+                  {visibleExercises.map((ex) => {
                     const std = findStandard(data.standards, ex.id, activeStandardSetId);
-                    const grade = evaluateExerciseGrade(raw, ex, std, cell.isExempt, ageGroup);
-                    return {
-                      id: key,
-                      sessionId,
-                      soldierId: soldier.id,
-                      exerciseId: ex.id,
-                      rawValue: raw,
-                      displayValue: cell.isExempt ? 'Miễn' : formatMeasurementValue(raw, ex.unit),
-                      grade,
-                      isExempt: cell.isExempt,
-                      note: '',
-                      recordedBy: '',
-                      updatedAt: '',
-                    };
-                  });
-
-                  const overall = evaluateOverallSoldierGrade(soldier, previewResults, data.exercises);
-
-                  return (
+                    return (
+                      <th
+                        key={ex.id}
+                        className="py-2 px-3 min-w-[162px] border-r border-[#E2D4B7] align-top"
+                      >
+                        <div className="flex items-baseline justify-between gap-1.5">
+                          <span className="text-[#3A1B12] font-semibold leading-snug">{ex.name}</span>
+                          <span className="text-[10px] font-normal text-[#7A5E4A] shrink-0">
+                            {getExerciseUnitLabel(ex)}
+                          </span>
+                        </div>
+                        {std && ex.unit !== 'dat_khong_dat' ? (
+                          <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono tabular-nums font-normal">
+                            <span className="text-[#1F6B3B]" title="Mức Giỏi">
+                              G:{formatStandardThreshold(std.gioiThreshold, ex.unit)}
+                            </span>
+                            <span className="text-[#C9B37E]">·</span>
+                            <span className="text-[#1D5B8C]" title="Mức Khá">
+                              K:{formatStandardThreshold(std.khaThreshold, ex.unit)}
+                            </span>
+                            <span className="text-[#C9B37E]">·</span>
+                            <span className="text-[#9A6700]" title="Mức Đạt">
+                              Đ:{formatStandardThreshold(std.datThreshold, ex.unit)}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-[10px] font-normal text-[#7A5E4A]">
+                            {ex.unit === 'dat_khong_dat' ? 'Đạt / Chưa đạt' : 'Chưa cấu hình mức chuẩn'}
+                          </div>
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EDE4CE] text-sm">
+                {soldierRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={visibleExercises.length + 3}
+                      className="py-10 text-center text-sm text-[#6B4E3D]"
+                    >
+                      Không có quân nhân nào trong đơn vị đang chọn.
+                    </td>
+                  </tr>
+                ) : (
+                  soldierRows.map(({soldier, canEditSoldier, previewMap, overall}) => (
                     <tr key={soldier.id} className="hover:bg-[#FBF7EC]">
                       <td className="py-2.5 px-3 sticky left-0 z-10 bg-white border-r border-[#EDE4CE]">
                         <div className="font-medium text-[#3A1B12] leading-tight">{soldier.fullName}</div>
@@ -590,7 +950,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                       {visibleExercises.map((ex) => {
                         const key = `${soldier.id}::${ex.id}`;
                         const cell = drafts[key] || {value: '', isExempt: false};
-                        const preview = previewResults.find((r) => r.exerciseId === ex.id)!;
+                        const preview = previewMap.get(ex.id)!;
                         const std = findStandard(data.standards, ex.id, activeStandardSetId);
                         const isDirty = dirtyKeys.has(key);
                         const hasHealthExemption =
@@ -629,7 +989,7 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                                       onChange={(e) =>
                                         updateCell(soldier.id, ex.id, {value: e.target.value})
                                       }
-                                      className="w-full px-2 py-1 text-xs font-medium border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B] disabled:bg-[#F4ECD8]"
+                                      className="w-full px-2 py-1 text-base sm:text-xs font-medium border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B] disabled:bg-[#F4ECD8]"
                                     >
                                       <option value="">— Chọn —</option>
                                       <option value="1">Đạt</option>
@@ -638,13 +998,14 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                                   ) : (
                                     <input
                                       type="text"
+                                      inputMode={getMobileInputMode(ex)}
                                       value={cell.value}
                                       disabled={!canEditSoldier}
                                       onChange={(e) =>
                                         updateCell(soldier.id, ex.id, {value: e.target.value})
                                       }
                                       placeholder={getSmartPlaceholder(ex, std)}
-                                      className="w-full px-2 py-1 text-xs font-mono tabular-nums border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B] disabled:bg-[#F4ECD8]"
+                                      className="w-full px-2 py-1 text-base sm:text-xs font-mono tabular-nums border border-[#DDD0B1] rounded bg-white focus:outline-none focus:border-[#7C1D1B] disabled:bg-[#F4ECD8]"
                                     />
                                   )}
                                 </div>
@@ -682,21 +1043,42 @@ export const QuickScoreView: React.FC<QuickScoreViewProps> = ({
                         )}
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {!canEdit && (
-          <div className="px-4 py-2.5 bg-[#F4ECD8] border-t border-[#DDD0B1] text-xs text-[#6B4E3D] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#7C1D1B]" />
-            Tài khoản Người xem ở chế độ chỉ đọc. Liên hệ Chỉ huy hoặc Cán bộ huấn luyện để cập nhật điểm.
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+
+          {!canEdit && (
+            <div className="px-4 py-2.5 bg-[#F4ECD8] border-t border-[#DDD0B1] text-xs text-[#6B4E3D] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#7C1D1B]" />
+              Tài khoản Người xem ở chế độ chỉ đọc. Liên hệ Chỉ huy hoặc Cán bộ huấn luyện để cập nhật điểm.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Thumb-Zone Compact Sticky Save Bar for Mobile / iPhone (only visible when unsaved edits exist) */}
+      {canEdit && dirtyKeys.size > 0 && (
+        <div className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 border-t border-[#DDD0B1] px-4 py-2.5 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-semibold text-[#9A6700] tabular-nums">
+              {dirtyKeys.size} kết quả chưa lưu
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveBatch}
+              disabled={saving}
+              className="min-h-[44px] px-4 inline-flex items-center justify-center gap-2 bg-[#7C1D1B] hover:bg-[#5E1312] disabled:opacity-45 text-white text-sm font-semibold rounded-lg transition-colors shrink-0 cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? 'Đang lưu...' : 'Lưu bảng điểm'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
 
